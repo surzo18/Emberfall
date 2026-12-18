@@ -1,0 +1,4 @@
+- [x] 1. Terrain, steering, shortcuts and free riding
+- [x] 2. Eruptions, recovery, audio and hazard guidance
+- [x] 3. Practice, progression, replay and balance
+- [x] 4. Browser verification and offline release

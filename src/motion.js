@@ -1,3 +1,4 @@
+import { width } from './highland.js';
 import { mineOffset, inside, arch } from './routes.js';
 import * as T from 'three';
 import { createDeck } from './deck.js';
@@ -46,9 +47,15 @@ export function createMotion(scene, camera) {
     const intro = p.status === 'ready';
     const power = p.stable ? 0.32 : 1;
     const ahead = p.rift && !p.gliding ? mineOffset(p.rift, s + 24) : 0;
-    const yaw = -Math.atan((center(s + 24) + ahead - center(s) - p.offset) / 24);
+    const open = T.MathUtils.smoothstep(width(s), 9.5, 27.5) * (s < 0 ? 1 : 0.24);
+    const yaw =
+      -Math.atan((center(s + 24) + ahead - center(s) - p.offset) / 24) * (1 - open) - open * p.turn * 0.78;
+    const bank = (floor(s, x + 1) - floor(s, x - 1)) * 0.5;
     const curve = p.gliding ? (arch(p.rift, s + 22) - arch(p.rift, s)) * p.wings : 0;
-    const incline = Math.atan((elevation(s + 22) - elevation(s) + curve) / 22);
+    const lookSlope = (floor(s + 16, x + Math.min(7, Math.max(-7, p.vx * 0.34))) - floor(s, x)) / 16;
+    const incline = Math.atan(
+      ((elevation(s + 22) - elevation(s) + curve) / 22) * (1 - open) + open * lookSlope,
+    );
     const speedRatio = Math.min(1, Math.max(0, (speed - 13) / 32));
     const { spin, flip } = rotation(p);
     const torque = Math.sin(spin),
@@ -91,7 +98,10 @@ export function createMotion(scene, camera) {
     // Compose world heading, local slope, body rotation and gaze in that order.
     // Quaternion composition keeps the helmet continuous through the zenith.
     const heading =
-      yaw + (intro ? 0.07 * Math.sin(t * 0.12) : (-0.096 * lean - 0.006 * p.vx) * (1 - 0.46 * p.wings));
+      yaw +
+      (intro
+        ? 0.07 * Math.sin(t * 0.12)
+        : (-0.096 * lean - 0.006 * p.vx) * (1 - 0.66 * open) * (1 - 0.46 * p.wings));
     camera.rotation.set(incline, heading, 0, 'YXZ');
     if (spin || flip) {
       // The rider's eyes follow an arc about the tucked shoulders.
@@ -104,7 +114,12 @@ export function createMotion(scene, camera) {
     }
     camera.rotateY(look.x);
     camera.rotateX(pitch - incline + vibration * Math.sin(95 * t) * 0.28);
-    camera.rotateZ(roll);
+    camera.rotateZ(roll + power * (0.23 * open * bank - 0.13 * p.drift * lean));
+    if (p.tumble) {
+      camera.position.y -= 1.1 * p.tumble;
+      camera.rotateZ(-power * p.spillSide * p.tumble * (0.89 + 0.13 * Math.sin(13 * p.spill)));
+      camera.rotateX(-0.14 * p.tumble);
+    }
     if (p.fall) {
       const seconds = p.fall;
       const side = Math.sign(p.x) || 1;
@@ -169,7 +184,12 @@ export function createMotion(scene, camera) {
     );
     deck.root.rotation.set(
       0.03 + 0.1 * tuck * Math.sign(p.vy) * Math.min(1, Math.abs(p.vy) / 9) + 0.11 * arc,
-      -0.082 - twist - (0.016 + 0.02 * p.slip) * p.vx + 0.27 * torque - 0.25 * winding,
+      -0.42 * p.drift * lean -
+        0.082 -
+        twist -
+        (0.016 + 0.02 * p.slip) * p.vx +
+        0.27 * torque -
+        0.25 * winding,
       -(0.17 + 0.28 * p.slip) * lean + 0.135 * torque,
       'YXZ',
     );

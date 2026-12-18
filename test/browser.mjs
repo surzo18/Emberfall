@@ -4,8 +4,8 @@ mkdirSync('artifacts', { recursive: true });
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
-import { pilot } from './pilot.js';
-import { fresh, step } from '../src/course.js';
+import { plan } from './pilot.js';
+import { startRun, step } from '../src/course.js';
 import assert from 'node:assert/strict';
 const b = await chromium.launch({
   channel: 'chrome',
@@ -73,12 +73,16 @@ try {
       cb = f;
     };
     window.runFrames = (inputs, begin) => {
+      if (begin === 'sync') {
+        t = performance.now();
+        begin = false;
+      }
       if (begin) {
         document.querySelector('#start').click();
         t = performance.now();
       }
       const event = (code, type) => window.dispatchEvent(new KeyboardEvent(type, { code }));
-      for (let { steer, boost, jump, brake, arrows } of inputs) {
+      for (let { steer, boost, jump, brake, arrows, trick } of inputs) {
         for (let [key, on] of [
           ['ArrowRight', arrows && steer === 1],
           ['ArrowLeft', arrows && steer === -1],
@@ -88,6 +92,7 @@ try {
           ['KeyA', !arrows && steer === -1],
           ['ShiftLeft', !arrows && boost],
           ['Space', jump],
+          ['KeyX', trick === 'back'],
           ['KeyS', !arrows && brake],
         ])
           event(key, on ? 'keydown' : 'keyup');
@@ -109,22 +114,27 @@ try {
   let res;
   for (const mine of [false, true]) {
     const label = mine ? 'mine' : 'air';
-    let player = fresh(undefined, Number(mine));
+    let player = startRun(Number(mine));
     player.status = 'ride';
     let inputs = [],
       initial = true;
     let marks = mine
-      ? [129, 180, 210, 270, 381, 420, 454, 1070, 1170, 1990, 2400, 2600]
+      ? [
+          -626, -563, -519, -420, -380, -327, -296, -262, -185, -151, -124, -58, 129, 180, 210, 270, 381, 420,
+          454, 1070, 1170, 1990, 2400, 2600,
+        ]
       : [
-          4, 35, 60, 117, 300, 510, 585, 630, 697, 779, 812, 845, 863, 900, 965, 1140, 1390, 1440, 1540, 1630,
-          1800, 1890, 1990, 2130, 2280, 2350, 2420, 2490, 2560, 2590, 2600,
+          -635, -610, -581, -525, -465, -396, -369, -345, -252, -218, -200, -185, -157, -106, -55, 4, 35, 60,
+          117, 300, 510, 585, 630, 697, 779, 812, 845, 863, 900, 965, 1140, 1390, 1440, 1540, 1630, 1800,
+          1890, 1990, 2130, 2280, 2350, 2420, 2490, 2560, 2590, 2600,
         ];
     for (let i = 0; i < 1150 && player.status === 'ride'; i++) {
-      const k = pilot(player, mine);
+      const k = plan(player, mine ? 3 : 0, mine ? 1 : 0);
       inputs.push({ ...k, arrows: player.gliding && !mine });
       for (let j = 0; j < 12; j++) {
         step(player, k, timeScale(player) / 120);
         k.jump = false;
+        k.trick = null;
       }
       if (inputs.length >= 15 || player.s >= marks[0] || player.status !== 'ride') {
         res = await p.evaluate(([inp, begin]) => window.runFrames(inp, begin), [inputs, initial]);
@@ -152,7 +162,7 @@ try {
   }
   assert.equal(await p.locator('#goals span').count(), 3);
   assert.equal(await p.locator('#goals .earned').count(), 3);
-  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-07-caldera-medals')));
+  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-08-caldera-medals')));
   assert.equal(stored, 7);
   await p.evaluate(() => document.querySelector('#gear').click());
   assert.equal(await p.locator('#kits button:disabled').count(), 0);
@@ -182,16 +192,12 @@ try {
   await ss('failed');
   console.log(res);
   assert.equal(res[0], 'lose');
-  // Check a repeated edge push, recovery via restart, and a flight with
-  // no directional input after choosing the right lane on the first fork.
-  res = await p.evaluate(() => window.runFrames(Array(22).fill({ steer: 1 }), true));
-  assert.equal(res[0], 'lose');
-  assert.match(await p.locator('#level').textContent(), /MIMO TRATE/);
-  const inactive = fresh();
+  // Check no directional input after launching from the first fork.
+  const inactive = startRun();
   inactive.status = 'ride';
   const recorded = [];
-  while (inactive.status === 'ride' && inactive.elapsed < 20) {
-    const keys = inactive.gliding ? {} : pilot(inactive, false);
+  while (inactive.status === 'ride' && inactive.elapsed < 52) {
+    const keys = inactive.gliding ? {} : plan(inactive, 0, 1);
     recorded.push({ ...keys });
     for (let i = 0; i < 12; i++) {
       step(inactive, keys, timeScale(inactive) / 120);
@@ -203,8 +209,25 @@ try {
   assert.equal(res[0], 'lose');
   assert.match(await p.locator('#level').textContent(), /DRUHÝ NÁRAZ/);
   await ss('wingCrash');
+  await p.evaluate(() => document.querySelector('#train').click());
+  await ss('lessons');
+  await p.evaluate(() => {
+    document.querySelector('[data-workout="0"]').click();
+  });
+  const progress = await p.evaluate(() => JSON.stringify(localStorage));
+  await p.evaluate(() => window.runFrames(Array(12).fill({ boost: true }), 'sync'));
+  await ss('untracked');
+  assert.equal(await p.locator('#timer').isVisible(), false);
+  await p.evaluate(() => window.runFrames(Array(5).fill({ steer: 1, brake: true }), false));
+  assert.match(await p.locator('#slideCue').textContent(), /DRIFT/);
+  await ss('drifting');
+  await p.evaluate(() => window.runFrames(Array(330).fill({}), false));
+  assert.equal(await p.getAttribute('body', 'data-mode'), 'win');
+  assert.equal(await p.evaluate(() => JSON.stringify(localStorage)), progress);
+  await p.evaluate(() => document.querySelector('#race').click());
+  assert.equal(await p.locator('#timer').isVisible(), true);
   // A damaged ghost should not prevent a new run or lock earned gear.
-  await p.evaluate(() => localStorage.setItem('emberfall-07-caldera', '{'));
+  await p.evaluate(() => localStorage.setItem('emberfall-08-caldera', '{'));
   await load();
   await p.waitForFunction(() => document.body.dataset.mode === 'ready', null, { polling: 100 });
   await p.evaluate(() => document.querySelector('#gear').click());

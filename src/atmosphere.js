@@ -1,3 +1,4 @@
+import { width } from './highland.js';
 import { inside } from './routes.js';
 import * as T from 'three';
 import { center, floor } from './course.js';
@@ -115,7 +116,7 @@ function vapour(scene, rand) {
       const row = chunk - 16 + ((index - chunk + 5200) % 52);
       const u = (t * (0.13 + 0.095 * b) + a) % 1;
       const s = row * 4 + 3 * c + 1.6 * u;
-      const x = (i % 2 === 0 ? -1 : 1) * (10.3 + b * 2.7) + u * 3.2;
+      const x = (i % 2 === 0 ? -1 : 1) * (width(s) + 0.8 + b * 2.7) + u * 3.2;
       const heat = (1 - u) ** 2;
       cells.setXYZW(i, center(s) + x, floor(s, x) + 0.24 + u * (2.5 + c * 6), -s, (1.8 + c * 3.5) * (1 + u));
       const fade = inside(s) ? 0 : 1 - T.MathUtils.smoothstep(Math.abs(s - p.s), 38, 60);
@@ -151,7 +152,7 @@ export function createAtmosphere(scene, level) {
       const distance = d > 0 ? d : Math.min(0, d + 6 + i * 0.47);
       if (Math.abs(distance) < Math.abs(gap)) gap = distance;
     }
-    const edge = (x < 0 ? -1 : 1) * 10.1;
+    const edge = (x < 0 ? -1 : 1) * (width(s) + 0.6);
     const near = Math.abs(gap) < Math.abs(edge - x);
     const sx = near ? x : edge,
       ss = s + (near ? gap : 1.75);

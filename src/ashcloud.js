@@ -162,7 +162,7 @@ export function createAshCloud(scene, M, level) {
           1 - T.MathUtils.smoothstep(gap, 6, 40),
           0.77 * T.MathUtils.smoothstep(p.s, lastLanding, lastLanding + 68),
         );
-    cloud.visible = p.status !== 'ready' && ((rear && gap < 180) || front > 0.01);
+    cloud.visible = !p.training && p.status !== 'ready' && ((rear && gap < 180) || front > 0.01);
     if (!cloud.visible) return;
     const r = inside(p.wave);
     cloud.position.set(center(p.wave) + (r ? mineOffset(r, p.wave) : 0), elevation(p.wave), -p.wave);

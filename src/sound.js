@@ -1,11 +1,14 @@
 // The audio clock runs independently of the physics step. All sources are local.
 export function createSound() {
-  let ctx, master, ride, effects, noise, rumble, wind, grit, wash, deck, rotor;
+  let ctx, master, ride, effects, noise, rumble, wind, grit, wash, deck, rotor, scrape, breath, throat;
   let muted = false,
     running = false,
     nextBeat = 0,
     step = 0,
-    nextMix = 0;
+    nextMix = 0,
+    lastMix = 0,
+    breathPhase = 0,
+    strain = 0;
   const clamp = (x) => Math.min(1, Math.max(0, x));
 
   function gain(destination, amount) {
@@ -75,6 +78,9 @@ export function createSound() {
       grit = layer('bandpass', 2100, 0.75, 0);
       rotor = layer('lowpass', 165, 2, 0.34);
       deck = layer('bandpass', 185, 1.65, 0);
+      scrape = layer('bandpass', 820, 3.2, 0);
+      breath = layer('bandpass', 1650, 2.9, 0);
+      throat = layer('bandpass', 485, 3.5, 0);
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   }
@@ -154,6 +160,10 @@ export function createSound() {
     flowPower = 0,
     adrenaline = 0,
     slip = 0,
+    drift = 0,
+    hit = 0,
+    training = false,
+    free = false,
     balance = 0,
     gliding = false,
     lean = 0,
@@ -172,12 +182,14 @@ export function createSound() {
     if (running !== live) {
       running = live;
       ride.gain.setTargetAtTime(live ? 1 : 0, t, 0.028);
-      nextBeat = nextMix = t;
+      nextBeat = nextMix = lastMix = t;
+      breathPhase = strain = 0;
       if (!live) step = 0;
     }
     if (!live) return;
-    const heat = clamp(1 - (s - wave) / 40);
-    const pressure = Math.max(clamp(progress), clamp(1 - remaining / 20), heat);
+    const chase = !training && !free;
+    const heat = chase ? clamp(1 - (s - wave) / 40) : 0;
+    const pressure = chase ? Math.max(clamp(progress), clamp(1 - remaining / 20), heat) : 0;
     const focus = clamp(flowPower);
     const period = 30 / (119 + 21 * pressure + 6 * clamp(adrenaline / 100) + 18 * focus);
     if (nextBeat < t - 0.05) nextBeat = t;
@@ -199,7 +211,7 @@ export function createSound() {
     const chatter = 0.89 + 0.11 * Math.sin(48 * t + 2.5 * Math.sin(21 * t));
     const gust = 0.84 + 0.1 * Math.sin(t * 2.8) + 0.06 * Math.sin(t * 7.3);
     const smooth = (param, value, tau = 0.066) => param?.setTargetAtTime(value, t, tau);
-    const blades = Math.max(clamp((68 - s) / 22), clamp((s - 2490) / 86));
+    const blades = free ? 0 : Math.max(clamp((68 - (s + 640)) / 22), clamp((s - 2490) / 86));
     smooth(rotor.level, blades * (0.38 + 0.35 * Math.sin(66 * t)), 0.012);
     smooth(rumble.level, 0.48 + pressure * 0.49 + heat * 0.38 + load * 0.31, 0.04);
     smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift + 0.22 * wings + 0.18 * focus) * gust);
@@ -214,6 +226,31 @@ export function createSound() {
     smooth(deck.level, (contact * (0.13 * v + 0.31 * edge + 0.46 * slide) + load * 0.58) * chatter, 0.023);
     smooth(deck.freq, 105 + v * 158 + edge * 72 + slide * 110 - load * 45, 0.04);
     smooth(deck.pan, side * 0.31);
+
+    // Low rail resonance and a sharper rasp alternate as the edge chatters
+    // under load. Keep the high band out of the air and off a settled board.
+    const skid = clamp(drift) * contact;
+    const rasp = 0.68 + 0.21 * Math.sin(61 * t) + 0.11 * Math.sin(37 * t + side);
+    smooth(scrape.level, skid * (0.25 + 0.31 * v) * rasp, 0.024);
+    smooth(scrape.freq, 515 + 475 * v + 365 * skid + 265 * (1 - rasp), 0.021);
+    smooth(scrape.pan, side * 0.69);
+
+    // Two close, centred resonances give the rider a short inhalation
+    // and a longer, lower exhalation. Integrate cadence to avoid jumping
+    // to another part of a breath as the gap or speed changes.
+    const dt = Math.min(0.18, t - lastMix);
+    lastMix = t;
+    const exertion = clamp(0.31 * v + 0.2 * lift + 0.24 * skid + 0.14 * focus);
+    const stress = clamp(exertion + Math.max(heat, clamp(balance), clamp(hit), 0.45 * pressure));
+    strain += (stress - strain) * (1 - Math.exp(-dt * (stress > strain ? 4.5 : 0.8)));
+    breathPhase = (breathPhase + dt * (0.26 + 0.45 * strain)) % 1;
+    const inhale = Math.sin(Math.PI * clamp(breathPhase / 0.34)) ** 2;
+    const exhale = Math.sin(Math.PI * clamp((breathPhase - 0.38) / 0.53)) ** 2;
+    const airFlow = (0.02 + 0.21 * strain) * (inhale + 0.84 * exhale);
+    smooth(breath.level, airFlow, 0.04);
+    smooth(breath.freq, 1330 + 630 * inhale + 200 * strain);
+    smooth(throat.level, airFlow * (1.1 + 0.8 * exhale), 0.044);
+    smooth(throat.freq, 385 + 140 * inhale + 96 * exhale + 90 * strain);
   }
 
   function play(name, pan = 0, streak = 1) {
@@ -228,6 +265,44 @@ export function createSound() {
         tone('sine', 2 * f, 2 * f, 0.26, 0.049, i * spacing);
       });
     switch (name) {
+      case 'crack':
+        // A directional split followed by two fragments rattling free.
+        rush(ride, t, pan, 3600, 390, 0.28, 0.65, 0.003);
+        note(ride, t, pan, 'triangle', 236, 58, 0.53, 0.23);
+        rush(ride, t + 0.09, pan, 1630, 210, 0.31, 0.52, 0.004);
+        rush(ride, t + 0.24, pan, 2450, 130, 0.61, 0.31, 0.005);
+        rush(ride, t, pan, 270, 75, 1.35, 0.94, 0.16);
+        break;
+      case 'quake':
+        // The pressure front hits the helmet first, then rolls out to
+        // either side. A second low impact carries on smaller speakers.
+        rush(ride, t, 0, 3900, 95, 0.41, 0.89, 0.004);
+        note(ride, t, 0, 'sine', 172, 34, 0.84, 0.48);
+        note(ride, t + 0.066, 0, 'triangle', 108, 48, 1.13, 0.35);
+        for (const dir of [-1, 1]) {
+          rush(ride, t + 0.05, 0, 910, 96, 1.46, 0.64, 0.084, dir);
+          rush(ride, t + 0.19, dir, 173, 63, 2.14, 0.91, 0.26, 0);
+        }
+        break;
+      case 'spill':
+        note(ride, t, 0, 'triangle', 154, 52, 0.42, 0.29);
+        rush(ride, t, pan, 2400, 480, 0.6, 0.7, 0.019, -pan);
+        rush(ride, t + 0.13, -pan, 650, 140, 0.95, 0.61, 0.072, pan);
+        break;
+      case 'recover':
+        rush(ride, t, pan, 450, 1830, 0.38, 0.36, 0.072, 0);
+        note(ride, t + 0.08, 0, 'triangle', 220, 440, 0.32, 0.13);
+        break;
+      case 'line':
+        for (const [i, pitch] of [440, 659, 880].entries()) {
+          note(ride, t + i * 0.059, pan, 'sine', pitch, pitch, 0.51, 0.13);
+        }
+        rush(ride, t, -0.5, 510, 2700, 0.52, 0.31, 0.097, 0.5);
+        break;
+      case 'drift':
+        note(ride, t, pan, 'triangle', 294, 440, 0.23, 0.128);
+        note(ride, t + 0.074, pan, 'sine', 587, 587, 0.31, 0.12);
+        break;
       case 'flow':
         // A short intake followed by a low hit and a stereo opening sweep.
         rush(ride, t, 0, 170, 4100, 0.28, 0.56, 0.205);

@@ -220,6 +220,7 @@ export function soar(p, k, dt, emit) {
   }
   if (p.s >= r.end) {
     if (Math.abs(p.flightX) > 14 || p.altitude < -10) {
+      p.missReason = Math.abs(p.flightX) > 14 ? 'wide' : 'low';
       crash(p, 'cliff', emit);
       return;
     }

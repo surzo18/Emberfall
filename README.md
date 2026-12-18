@@ -1,16 +1,16 @@
-# Emberfall 0.7 · Evakuácia
+# Emberfall 0.8 · Voľná stopa
 
-Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.6](releases/Emberfall-0.6.html), [verzia 0.5](releases/Emberfall-0.5.html), [verzia 0.4](releases/Emberfall-0.4.html), [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
+Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.7](releases/Emberfall-0.7.html), [verzia 0.6](releases/Emberfall-0.6.html), [verzia 0.5](releases/Emberfall-0.5.html), [verzia 0.4](releases/Emberfall-0.4.html), [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
 
 ## Prvá jazda
 
-Doska sa rozbehne sama. Zíď 2,60 km, kým vyprší čas alebo ťa dobehne lávová vlna. Na začiatku máš 90 herných sekúnd. Vľavo hore vidíš svoj náskok v metroch. Vyhni sa skalám a oranžovým kruhom pod padajúcimi balvanmi. Počas zjazdu sa na trať valia balvany a z puklín vystrekujú gejzíry lávy. Na štyroch miestach sa prepadá polovica trate. Pri ďalšom pokuse sa prepadne opačná strana. Tyrkysové šípky ukazujú bezpečnú stranu. Pred lávovou riekou počkaj na pokyn **Skoč!** a stlač Enter.
+Doska sa rozbehne sama. Zíď 3,24 km, kým vyprší čas alebo ťa dobehne lávová vlna. Na začiatku máš 90 herných sekúnd. Vľavo hore vidíš svoj náskok v metroch. Vyhni sa skalám a oranžovým kruhom pod padajúcimi balvanmi. Počas zjazdu sa na trať valia balvany a z puklín vystrekujú gejzíry lávy. Na štyroch miestach sa prepadá polovica trate. Pri závale sleduj pukliny a počúvaj, z ktorej strany sa valí skala. Výstraha označuje polohu prekážky. Pred lávovou riekou počkaj na pokyn **Skoč!** a stlač Enter.
 
 | Ruka | Klávesy | Akcia |
 | --- | --- | --- |
 | Ľavá | A / D | Zatoč doľava / doprava |
 | Ľavá | W / S | Turbo / brzda |
-| Pravá | Enter | Skok alebo presný dopad |
+| Pravá | Enter | Skok, presný dopad alebo postavenie po páde |
 | Pravá | ← / → | Otočka o 360° doľava / doprava |
 | Pravá | ↓ / ↑ | Salto vzad / vpred |
 
@@ -28,21 +28,32 @@ V **Ako hrať** môžeš zapnúť pôvodné ovládanie z verzie 0.2. Vtedy šíp
 
 Prejazd bránou pridá 3 sekundy a 25 bodov energie. Kryštál pridá 13 bodov energie. Každých šesť kryštálov bez nárazu ti dá sekundu navyše. Náraz stojí 3 sekundy, prejazd lávou 4 sekundy.
 
+## Ako zvládnuť horný svah
+
+V ponuke **Tréning → Voľná jazda** máš prvých 640 metrov pre seba bez prekážok, vlny a časomiery. Svah má miestami šírku až 110 metrov. Sleduj, ako sklon terénu mení smer a rýchlosť dosky. V úzkych pasážach ti hra so smerom čiastočne pomáha.
+
+- **Drift** skús nad 58 km/h. Podrž S spolu s A alebo D. Keď sa objaví **DRIFT · PUSŤ BRZDU**, uvoľni S. Čistý výjazd pridá 175 bodov, 10 energie a rýchlosť.
+- **Skratky** v ostrom zjazde vedú cez tri tyrkysové bránky pri skalách. Každá pridá 500 bodov a 24 energie a v cieli odráta sekundu. Ak ostaneš v strede svahu, približne na 446. metri ťa prúd pary vymrští do vzduchu. Skús vo výskoku salto.
+- **Po páde** stlač Enter alebo medzerník pri výzve **Postav sa**. Zdvihneš sa skôr a získaš 12 energie. Ak nič nestlačíš, jazdec vstane sám. Pád z mosta alebo do priepasti môže ukončiť pokus.
+
+Na výber máš štyri erupcie. Líšia sa stranou závalov, prepadmi a rozložením kruhov. Klávesom **R** zopakuješ rovnakú jazdu. Po neúspechu môžeš zvoliť **Trénovať** a precvičiť si konkrétny úsek. Tréning ponúka šesť úsekov okrem voľnej jazdy a nemení rekordy ani výbavu. Tlačidlom **Iná erupcia** spustíš ďalší variant trate.
+
 ## Ako využiť FLOW
 
 Pri vysokej rýchlosti má doska väčšiu zotrvačnosť. Po prudkej zmene smeru alebo tvrdom dopade na chvíľu stratí priľnavosť. Ak sa na okraji rozsvieti ukazovateľ rovnováhy, pusť smer, pribrzdi alebo zatoč späť. Ak budeš ďalej tlačiť dosku za okraj, spadneš.
 
 Adrenalín získavaš za tesné prejazdy, triky, presné dopady a prelety cez kruhy. Extra adrenalín získaš za trik nad lávou alebo tesný prelet ponad vežu či spodnou časťou skalného oblúka. Pri 100 % sa automaticky spustí **FLOW**. Obraz sa na okamih spomalí a hudba zrýchli. Na štyri herné sekundy získaš silnejší ťah a turbo na doske nemíňa energiu. Náraz, tvrdé pristátie po lete alebo nedokončený trik FLOW preruší.
 
-## Z krátera na pobrežie
+## Z vrcholu na pobrežie
 
 | Úsek | Čo sa deje |
 | --- | --- |
-| 0 – 480 m · Kráter | Erupcia zasiahne vrtuľník. Na prvom rázcestí si zvoľ most alebo let. |
-| 480 – 800 m · Voľný svah | Trať sa rozšíri až na 57 m. Po bokoch sa dá obísť láva. Na oboch stranách sú tri bránky s vlajkami. Každá pridá 350 bodov a 15 energie. Mimo FLOW a zotavovania po náraze pridá aj 35 adrenalínu. |
-| 800 – 1 360 m · Opustená baňa | V tuneli sa rúcajú trámy. Za východom môžeš preletieť ďalšiu priepasť alebo zostať na moste. |
-| 1 360 – 1 920 m · Horiaci les | Medzi horiacimi stromami sa vyhni padajúcim skalám. Stromy padajúce pri trati a trámy v bani sú kulisy. |
-| 1 920 – 2 600 m · Pobrežie | Preleť 400 m ponad more a na doske sa dostaň na pristávaciu plošinu pred vlnou. |
+| 0 – 640 m · Horný svah | Erupcia zasiahne vrtuľník. Vyber si stopu medzi skalami a vyhni sa prvému závalu. |
+| 640 – 1 120 m · Kráter | Na prvom rázcestí si zvoľ most alebo let. |
+| 1 120 – 1 440 m · Voľný svah | Trať sa rozšíri až na 57 m. Po bokoch sa dá obísť láva. Na oboch stranách sú tri bránky s vlajkami. Každá pridá 350 bodov a 15 energie. Mimo FLOW a zotavovania po náraze pridá aj 35 adrenalínu. |
+| 1 440 – 2 000 m · Opustená baňa | V tuneli sa rúcajú trámy. Za východom môžeš preletieť ďalšiu priepasť alebo zostať na moste. |
+| 2 000 – 2 560 m · Horiaci les | Medzi horiacimi stromami sa vyhni padajúcim skalám. Stromy padajúce pri trati a trámy v bani sú kulisy. |
+| 2 560 – 3 240 m · Pobrežie | Preleť 400 m ponad more a na doske sa dostaň na pristávaciu plošinu pred vlnou. |
 
 ## Ktorou cestou pôjdeš?
 
@@ -50,13 +61,13 @@ Pri prvých dvoch priepastiach rozhoduje poloha dosky vo chvíli, keď prejdeš 
 
 | Miesto | Vľavo | Vpravo |
 | --- | --- | --- |
-| 160 m · Zuby kaldery | Banský most | Let |
-| 1 040 m · Čierna štrbina | Let | Banský most |
-| 1 920 m · Pobrežie | Let | Let |
+| 800 m · Zuby kaldery | Banský most | Let |
+| 1 680 m · Čierna štrbina | Let | Banský most |
+| 2 560 m · Pobrežie | Let | Let |
 
 Na moste ťa kryštály prevedú pomedzi debny. Pred koncom je rampa na dvojitý trik. Za prejazd dostaneš 20 bodov energie navyše.
 
-**Wingsuit sa otvorí automaticky.** Pusť turbo a leť šípkami. Doľava a doprava zatáčaš, hore stúpaš, dole klesáš. Môžeš použiť aj A/D, S na stúpanie a W na klesanie. Krátkymi stlačeniami nasmeruj malý zameriavač do kruhu. Tyrkysová farba znamená, že máš dobrý smer. Za každý ďalší kruh v sérii dostaneš o 200 bodov viac. Pri novom pokuse sa striedajú dve rozloženia kruhov.
+**Wingsuit sa otvorí automaticky.** Pusť turbo a leť šípkami. Doľava a doprava zatáčaš, hore stúpaš, dole klesáš. Môžeš použiť aj A/D, S na stúpanie a W na klesanie. Krátkymi stlačeniami nasmeruj malý zameriavač do kruhu. Tyrkysová farba znamená, že máš dobrý smer. Za každý ďalší kruh v sérii dostaneš o 200 bodov viac. Podľa erupcie sa používa jedno z dvoch rozložení kruhov.
 
 Vyhni sa skalným vežiam a preleť cez otvor v skalnom oblúku. Prvý náraz do skaly poškodí krídlo a stojí tri sekundy. Druhý náraz počas toho istého letu ukončí pokus. Pri poslednom, oranžovom kruhu sa drž v strede a uvoľni výškové ovládanie. Čisté pristátie pridá 350 bodov a 15 bodov energie. Tvrdé pristátie stojí 2 sekundy. Ak minieš okraj trate alebo si pri pristátí príliš nízko, spadneš.
 
@@ -74,27 +85,28 @@ Rampy ťa vymrštia automaticky. Po odraze skús otočku a počas nej pridaj sal
 
 Výsledný čas je čas jazdy s pripočítanými trestnými sekundami a odpočítanou odmenou za presnosť. Za každú priepasť môžeš získať dve sekundy dole. Pri lete traf všetkých päť kruhov bez nárazu a čisto pristaň. Na moste pozbieraj aspoň desať z dvanástich kryštálov bez nárazu. Odmena za presnosť upravuje výsledok až v cieli. Brány a série kryštálov ti predlžujú čas na prežitie počas jazdy.
 
-Aktivuj FLOW dvakrát počas jednej jazdy, prejdi cez oba mosty alebo dosiahni čas pod 1 minútu a 7 sekúnd. Každú výzvu môžeš splniť v inej úspešnej jazde. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.7 ukladá rekordy oddelene od predošlých verzií.
+Aktivuj FLOW dvakrát počas jednej jazdy, prejdi cez oba mosty alebo dosiahni čas pod 1 minútu a 20 sekúnd. Každú výzvu môžeš splniť v inej úspešnej jazde. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.8 ukladá rekordy oddelene od predošlých verzií.
 
 ## Duch a výbava
 
 Po prvom úspešnom zjazde získaš farbu **Ľadovec** a môžeš pretekať s duchom svojho najlepšieho výsledku. Záznam sleduje pôvodnú stopu aj pri zmene rozloženia prekážok. Odstup vľavo porovnáva čas jazdy v rovnakom mieste bez trestov a odmien. Mínus znamená náskok. Ducha môžeš vypnúť v ponuke **Výbava** alebo klávesom **G**. Záznam a nastavenia ostávajú v úložisku prehliadača. Pri zakázanom ukladaní ostanú dostupné len do zatvorenia alebo obnovenia stránky.
 
-Po úspešnom zjazde získaš najvyššiu splnenú známku. **A** aj **S** odomknú farbu **Polárna žiara**. Zmena farby dosky a rukavíc neovplyvní výkon.
+Po úspešnom zjazde získaš najvyššiu splnenú známku. Farbu **Polárna žiara** odomkneš, keď dokončíš dve rôzne erupcie a aspoň raz získaš **A** alebo **S**. Zmena farby dosky a rukavíc neovplyvní výkon.
 
 | Známka | Výsledný čas | Ďalšie podmienky |
 | --- | --- | --- |
-| S | pod 1:05 | Aspoň 6 000 bodov a žiadny časový trest |
-| A | pod 1:10 | Aspoň 3 000 bodov |
-| B | pod 1:18 | — |
-| C | pod 1:30 | — |
-| D | 1:30 a viac | Dokončený zjazd |
+| S | pod 1:20 | Aspoň 6 000 bodov, jeden úspešný trik a žiadny časový trest |
+| A | pod 1:28 | Aspoň 3 000 bodov |
+| B | pod 1:35 | — |
+| C | pod 1:40 | — |
+| D | 1:40 a viac | Dokončený zjazd |
 
 ## Vývoj
 
 Použi Node.js 22 alebo novší. Spusti postupne `npm ci`, `npm test` a `npm run build`. Príkaz `npm run test:browser` potrebuje lokálny Chrome. Test prehrá jazdu pomocou klávesov so simulovaným časom, overí výsledok a uloží snímky v priečinku `artifacts`.
 
-- `src/course.js` obsahuje definíciu trate, súradnice, kolízie a pravidlá pohybu. Vzdialenosť je v metroch, bočný posun sa meria od stredu trasy.
+- `src/course.js` obsahuje definíciu trate, súradnice, kolízie a pravidlá pohybu. Funkcia `startRun(pattern, workout)` nastaví variant trate a prípadný tréning. Súradnica `s` sa meria v metroch od okraja krátera. Vrchol je na −640 m, cieľ na 2 600 m. Bočný posun sa meria od stredu trasy.
+- `src/highland.js` definuje horný svah a tréningy. `src/powder.js` rieši závaly, pády a skratky, `src/guidance.js` určuje výstrahy. `src/bowl.js`, `src/vent.js` a `src/rockslide.js` vykresľujú svah, výduch a závaly.
 - `src/routes.js` určuje rázcestia, pohyb vo wingsuite, kruhy a pristátie. `src/chasm.js`, `mine.js`, `aircourse.js` a `wings.js` vykresľujú priepasti, mosty, kruhy a kombinézu.
 - `src/carve.js` riadi priľnavosť dosky, `src/flow.js` adrenalín, presnosť a pády. Balvany a gejzíry patria do `src/hazards.js` a `src/hazardArt.js`. Skalné oblúky vytvára `src/archway.js`, sopečný oblak `src/ashcloud.js`.
 - `src/freestyle.js` riadi let, triky a bodovanie. `src/motion.js` riadi kameru a pohyb jazdca.

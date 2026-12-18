@@ -52,7 +52,9 @@ test('braking saves a skidding board, continuing into the edge causes a fall', (
     advance(24, { steer: 1 });
     assert.ok(p.slip > 0 && p.balance > 0.28 && log.includes('danger'));
     advance(97, recover ? { brake: true } : { steer: 1 });
-    assert.equal(p.cause, recover ? null : 'edge');
+    assert.equal(p.cause, null);
+    assert.equal(p.spills, recover ? 0 : 1);
+    assert.equal(log.includes('spill'), !recover);
     if (recover) assert.equal(p.balance, 0);
   }
 });
@@ -102,7 +104,12 @@ test('every roller and jet warns, hits once, and leaves the other side clear', (
   for (const hazard of freshHazards().hazards)
     for (const avoid of [true, false]) {
       const { p, advance, log } = rider({ items: [], s: hazard.s - 69, x: hazard.x * (avoid ? -1 : 1) });
-      advance(470);
+      // A world-space heading must be corrected on the curving open slope.
+      const target = p.x;
+      for (let i = 0; i < 470; i++) {
+        const d = target - p.x - 0.2 * p.vx;
+        advance(1, { steer: Math.abs(d) > 0.6 ? Math.sign(d) : 0 });
+      }
       assert.ok(p.s > hazard.s + 5);
       const alarm = hazard.kind === 'jet' ? 'geyser' : 'rumble';
       assert.equal(log.filter((n) => n === alarm).length, 1);
@@ -136,6 +143,9 @@ test('a new pattern swaps the broken side and leaves the original track intact',
       .items.filter((o) => o.kind === 'break')
       .map((o) => o.x);
   const original = lanes(0);
-  assert.deepEqual(lanes(1), original.map((side) => -side));
+  assert.deepEqual(
+    lanes(1),
+    original.map((side) => -side),
+  );
   assert.deepEqual(lanes(0), original);
 });

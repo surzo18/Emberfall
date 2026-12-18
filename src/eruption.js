@@ -1,3 +1,4 @@
+import { width } from './highland.js';
 import { inside, mineOffset } from './routes.js';
 import * as T from 'three';
 import { center, floor, elevation } from './course.js';
@@ -87,6 +88,7 @@ function surge(scene, M, rand) {
     g.visible = dist < 205 && (dist < 10 || p.rear || (p.cameraMode === 'eyes' && p.trick !== null));
     if (!g.visible) return;
     const waveX = (s) => center(s) + (inside(s) ? mineOffset(inside(s), s) : 0);
+    const span = width(p.wave) / 9.5;
     const X = waveX(p.wave),
       Y = elevation(p.wave);
     g.position.set(X, Y, -p.wave);
@@ -95,8 +97,10 @@ function surge(scene, M, rand) {
       const offsetX = waveX(p.wave - z) - X,
         offsetY = elevation(p.wave - z) - Y;
       for (let i = 0; i <= n; i++) {
-        const x = 35 * (i / n - 0.5);
-        const outer = smooth(Math.abs(x), 8, 17.4);
+        const local = 35 * (i / n - 0.5);
+        const x = (local * width(p.wave - z)) / 9.5;
+        const outer = smooth(Math.abs(local), 8, 17.4);
+        const terrain = p.wave - z < 0 ? floor(p.wave - z, x) - elevation(p.wave - z) : 0;
         const h =
           0.46 * sin(x * 1.35 + t * 3 + z) +
           0.33 * cos(x * 2.7 - t * 6 - z) +
@@ -106,7 +110,7 @@ function surge(scene, M, rand) {
         pos.setXYZ(
           id++,
           x + offsetX,
-          y * (1 - outer * 1.35) + offsetY + h * Math.min(1.7, Math.max(0.1, y * 0.28)) - outer,
+          y * (1 - outer * 1.35) + terrain + offsetY + h * Math.min(1.7, Math.max(0.1, y * 0.28)) - outer,
           z + ripple + 4 * outer + curl,
         );
       }
@@ -117,7 +121,7 @@ function surge(scene, M, rand) {
         u = (a.phase + t * a.rate) % 1,
         arc = 4 * u * (1 - u);
       tmp.position.set(
-        a.x + 0.6 * sin(i + 3 * u),
+        a.x * span + 0.6 * sin(i + 3 * u),
         (6.6 + arc * a.lift + sin(a.x + t * 3)) * (1 - smooth(Math.abs(a.x), 8, 17.4)),
         3 - 3.1 * u + 0.7 * cos(i),
       );

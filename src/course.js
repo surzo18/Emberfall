@@ -1,3 +1,5 @@
+import { summit, ridge, drop, relief, slides, cuts, workouts } from './highland.js';
+import { spill, recover, seismic, cut } from './powder.js';
 import { freshHazards, updateHazards } from './hazards.js';
 import { reward, freshFlow, updateFlow, charge, breakFlow } from './flow.js';
 import { carve } from './carve.js';
@@ -21,6 +23,7 @@ export const caldera = {
   rifts,
   length: 2600,
   seconds: 90,
+  start: summit,
   width: 19,
   sections: ['Kráter', 'Voľný svah', 'Opustená baňa', 'Horiaci les', 'Pobrežie'],
   flags: [
@@ -97,12 +100,14 @@ export const caldera = {
   ],
 };
 export const boundaries = [480, 800, 1360, 1920];
-export const sectionAt = (s) => caldera.sections[boundaries.filter((b) => s >= b).length];
+export const sectionAt = (s) =>
+  s < 0 ? 'Horný svah' : caldera.sections[boundaries.filter((b) => s >= b).length];
 const bends = (s) => 16 * Math.sin(s * 0.009) + 10 * Math.sin(s * 0.018 - 0.8) + 4 * Math.cos(s * 0.033);
 const profile = (s) => -s * 0.253 + 2.6 * Math.sin(s * 0.034) + 0.55 * Math.cos(s * 0.078);
-export const center = (s) => lineAcross(s, bends);
+export const center = (s) => lineAcross(s, bends) + ridge(s);
 export const elevation = (s) =>
-  lineAcross(s, profile) -
+  lineAcross(s, profile) +
+  drop(s) -
   rifts.reduce((drop, r) => drop + 0.127 * Math.min(r.end - r.start, Math.max(0, s - r.start)), 0);
 export function hillside(s) {
   const range = Math.min(...rifts.map((r) => Math.max(0, r.start - s, s - r.end)));
@@ -110,6 +115,7 @@ export function hillside(s) {
 }
 export const floor = (s, x) =>
   elevation(s) +
+  relief(s, x) +
   hillside(s) *
     (0.0065 * Math.min(x * x, 32 ** 2) +
       0.55 * smooth((Math.abs(x) - 9.5) / 9) * Math.sin(s * 0.107 + x * 0.27) +
@@ -121,6 +127,12 @@ export function objects(level, variant = 0) {
     list.push({ kind, s, x, r, index: list.length });
   }
   for (const side of [-1, 1]) for (const [s, x] of level.flags || []) add('flag', s, x * side, 3.8);
+  for (const [s, x] of cuts)
+    for (const side of [-1, 1]) {
+      add('cut', s, side * x, 5.6);
+      for (const dir of [-1, 1]) add('rock', s, side * x + dir * 9, 2.65);
+      for (const d of [14, 25, 36]) add('cell', s - d, side * x, 2.4);
+    }
   level.basalt.forEach((a) => add('rock', ...a));
   level.rivers.forEach((s, i) => add('river', s, 0, 6 + i * 0.47));
   level.breaks?.forEach(([s, x, len]) => add('break', s, variant ? -x : x, len));
@@ -175,6 +187,23 @@ export function fresh(level = caldera, variant = 0) {
     progress: 0,
     cells: 0,
     flags: 0,
+    turn: 0,
+    drift: 0,
+    slideTime: 0,
+    drifts: 0,
+    tumble: 0,
+    spill: 0,
+    spillSide: 1,
+    spills: 0,
+    recoveries: 0,
+    slides: [],
+    lines: 0,
+    ash: 0,
+    from: 0,
+    to: level.length,
+    training: false,
+    free: false,
+
     rescueTime: 0,
     section: 0,
     status: 'ready',
@@ -185,11 +214,35 @@ export function fresh(level = caldera, variant = 0) {
     bonus: 0,
   };
 }
+// Physics stations are relative to the crater. The upper mountain begins
+// 640 metres above that origin. Practice uses the very same world coordinates.
+export function startRun(pattern = 0, workout = -1) {
+  const p = fresh(caldera, pattern & 1);
+  const training = workout >= 0;
+  const [, from, to] = training ? workouts[workout] : ['', summit, caldera.length];
+  Object.assign(p, {
+    pattern,
+    workout,
+    training,
+    free: workout === 0,
+    from,
+    to,
+    s: from,
+    wave: from - (training ? 500 : 61),
+    slides: workout === 0 ? [] : slides(pattern).filter((o) => o.s >= from && o.s < to),
+    energy: 65,
+    speed: from === summit ? 16 : 27,
+  });
+  for (const o of p.items) if (p.free || o.s < from) o.done = true;
+  p.section = p.level.gates.filter((s) => s < from).length;
+  return p;
+}
 export function step(p, k, dt, emit = () => {}) {
   if (p.status !== 'ride') return;
   const prev = p.s;
   p.elapsed += dt;
-  p.remaining -= dt;
+  if (!p.training) p.remaining -= dt;
+  if (p.spill) k = recover(p, k, dt, emit);
   updateFlow(p, dt, emit);
   // The flow accelerates down successive slopes independently of the rider.
   // Secondary surges catch up across open ground. Near the rider the
@@ -198,9 +251,18 @@ export function step(p, k, dt, emit = () => {}) {
   // On the last pitch the eruption sends a faster surge through the chute.
   // Even with the surge, a rider carrying speed can recover from a hit.
   const rush = smooth((p.s - lastLanding) / 38);
+  // Pressure pulses travel through the open basin and the forest. Close
+  // gaps switch to a slower front so a clean line can pull away again.
+  const surge = p.slides.reduce(
+    (n, o) => Math.max(n, smooth((p.s - o.s + 125) / 70) * smooth((o.s + 65 - p.s) / 70)),
+    0,
+  );
+  const front = 58 - 38 * rush - 43 * surge;
   const waveSpeed =
-    23.8 + 4.8 * p.progress + 1.6 * rush + Math.max(0, gap - 58 + 43 * rush) * (0.44 + 0.51 * rush);
-  p.wave += dt * waveSpeed;
+    23.8 + 4.8 * p.progress + 1.6 * rush + Math.max(0, gap - front) * (0.44 + 0.51 * rush + 0.82 * surge);
+  if (!p.training) p.wave += dt * waveSpeed;
+  else p.wave = p.s - 500;
+  p.ash = surge;
   p.rear = !!k.rear && !p.gliding;
   p.hit = Math.max(0, p.hit - dt);
   p.shake = Math.max(0, p.shake - dt * 3);
@@ -211,7 +273,7 @@ export function step(p, k, dt, emit = () => {}) {
       p.entryHeight = p.air;
     }
     soar(p, k, dt, emit);
-    p.progress = Math.min(1, p.s / p.level.length);
+    p.progress = Math.min(1, (p.s - p.from) / (p.to - p.from));
     finish(p, emit);
     return;
   }
@@ -224,12 +286,16 @@ export function step(p, k, dt, emit = () => {}) {
   if (p.energy <= 0) p.lock = true;
 
   // Speed follows the hill grade. Airborne riders keep their momentum.
-  const air = p.hang > 0;
-  const slope = (elevation(p.s - 2) - elevation(p.s + 2)) / 4;
-  carve(p, k, dt, slope, emit);
+  const slope =
+    p.s < 0 || (p.s > 480 && p.s < 800)
+      ? (floor(p.s - 2, p.x) - floor(p.s + 2, p.x)) / 4
+      : (elevation(p.s - 2) - elevation(p.s + 2)) / 4;
+  const bank = (floor(p.s, p.x + 0.75) - floor(p.s, p.x - 0.75)) / 1.5;
+  const bend = (center(p.s + 2) - center(p.s - 2)) / 4;
+  carve(p, k, dt, slope, emit, bank, bend);
   if (p.status !== 'ride') return;
-  p.s += p.speed * dt;
-  p.progress = Math.min(1, p.s / p.level.length);
+  p.s += p.speed * dt * Math.cos(p.turn);
+  p.progress = Math.min(1, (p.s - p.from) / (p.to - p.from));
   if (prev < collapseAt && p.s >= collapseAt) {
     emit('collapse');
     p.shake = Math.max(0.56, p.shake);
@@ -249,6 +315,7 @@ export function step(p, k, dt, emit = () => {}) {
   } else {
     const r = inside(p.s);
     if (r && prev < r.start) {
+      p.spill = p.tumble = p.turn = p.slideTime = p.drift = 0;
       enter(p, r, emit);
       if (p.gliding) {
         finish(p, emit);
@@ -256,14 +323,17 @@ export function step(p, k, dt, emit = () => {}) {
       }
     }
   }
+
+  seismic(p, prev, hit, emit);
   const wantsTrick = k.trick && Object.hasOwn(moves, k.trick);
   const lip =
-    !air &&
+    !p.hang &&
+    !p.spill &&
     (k.jump || wantsTrick) &&
     p.items.find(
       (o) => o.kind === 'ramp' && !o.done && o.s - p.s >= 0 && o.s - p.s <= 6 && Math.abs(o.x - p.x) < o.r,
     );
-  const takeoff = (k.jump || wantsTrick) && !air;
+  const takeoff = (k.jump || wantsTrick) && !p.hang && !p.spill;
   function ramp(o) {
     launch(p, true);
     p.speed = Math.min(49 + 8 * p.flowPower, p.speed + 4);
@@ -285,10 +355,15 @@ export function step(p, k, dt, emit = () => {}) {
     p.styleStreak = 0;
     if (p.hang) p.spoiled = true;
     p.shake = 1;
-    p.speed = 11;
+    const tumble =
+      !p.rift &&
+      !p.hang &&
+      (o.kind === 'slide' || (o.kind === 'rock' && p.speed > 36 && Math.abs(p.x - o.x) < o.r * 0.7));
+    if (tumble) spill(p, Math.sign(p.x - o.x) || Math.sign(p.x), emit);
+    else p.speed = 11;
     p.lean *= 0.45;
     p.energy = Math.max(0, p.energy - 12);
-    p.remaining -= loss;
+    if (!p.training) p.remaining -= loss;
     p.penalty += loss;
     p.chain = 0;
     emit('hit', o, loss);
@@ -296,7 +371,7 @@ export function step(p, k, dt, emit = () => {}) {
   for (const o of p.items) {
     const d = o.s - p.s;
     if (d > 105) break;
-    if (o.done) continue;
+    if (o.done || o.s < p.from || o.s >= p.to) continue;
     const dx = Math.abs(o.x - p.x);
     if ((inside(o.s) ?? null) !== p.rift) continue;
     const central = Math.abs(p.x) <= p.level.width / 2;
@@ -348,7 +423,10 @@ export function step(p, k, dt, emit = () => {}) {
       }
       continue;
     }
-    if (o.kind === 'flag' && d <= 0 && prev < o.s && dx <= o.r) {
+    if (o.kind === 'cut' && d <= 0 && prev < o.s && dx <= o.r && !p.hit && !p.spill) {
+      o.done = true;
+      cut(p, o, emit);
+    } else if (o.kind === 'flag' && d <= 0 && prev < o.s && dx <= o.r) {
       o.done = true;
       p.flags++;
       p.score += 350;
@@ -368,7 +446,7 @@ export function step(p, k, dt, emit = () => {}) {
           emit('chain', o);
         }
       }
-    } else if (o.kind === 'ramp' && d <= 3.5 && d >= 0 && dx < o.r && !p.hang) {
+    } else if (o.kind === 'ramp' && d <= 3.5 && d >= 0 && dx < o.r && !p.hang && !p.spill) {
       ramp(o);
     } else if (o.kind === 'rock' || o.kind === 'bomb' || o.kind === 'crate') {
       if (dx * dx + d * d < (o.r + 0.32) ** 2 && p.air < o.r * 1.13) {
@@ -397,12 +475,12 @@ export function step(p, k, dt, emit = () => {}) {
 }
 function finish(p, emit) {
   if (p.status !== 'ride') return;
-  if (p.remaining <= 0 || p.wave >= p.s) {
+  if (!p.training && (p.remaining <= 0 || p.wave >= p.s)) {
     p.cause = p.wave >= p.s ? 'wave' : 'time';
     p.remaining = Math.max(0, p.remaining);
     p.status = 'lose';
     emit('lose');
-  } else if (p.s >= p.level.length) {
+  } else if (p.s >= p.to) {
     p.status = 'win';
     emit('win');
   }

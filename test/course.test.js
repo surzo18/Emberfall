@@ -1,4 +1,5 @@
 import { pilot } from './pilot.js';
+import { width } from '../src/highland.js';
 import { inside } from '../src/routes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +15,9 @@ function ride(auto) {
       (log[key] ??= []).push(o?.s);
     });
     assert.ok(p.energy >= 0 && p.energy <= 100);
-    assert.ok(p.gliding ? Math.abs(p.x) <= 32 && Number.isFinite(p.air) : p.air >= 0 && Math.abs(p.x) < 9.5);
+    assert.ok(
+      p.gliding ? Math.abs(p.x) <= 32 && Number.isFinite(p.air) : p.air >= 0 && Math.abs(p.x) <= width(p.s),
+    );
   }
   console.log({
     state: p.status,
@@ -59,7 +62,7 @@ test('crystal streak, gate, lava penalty, boost and ramp use their own rules', (
   let p = fresh();
   p.status = 'ride';
   const trigger = (kind, offset = 0) => {
-    const o = p.items.find((o) => o.kind === kind && !o.done && !inside(o.s));
+    const o = p.items.find((o) => o.kind === kind && o.s >= p.from && !o.done && !inside(o.s));
     p.s = o.s + offset;
     p.x = o.x;
     p.hit = 0;

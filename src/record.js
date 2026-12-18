@@ -3,12 +3,12 @@ import { rotation } from './freestyle.js';
 import { floor } from './course.js';
 
 export function rank(p) {
-  if (p.status !== 'win') return null;
+  if (p.training || p.status !== 'win') return null;
   const time = resultTime(p);
-  if (time < 65 && !p.penalty && p.score >= 6000) return 'S';
-  if (time < 70 && p.score >= 3000) return 'A';
-  if (time < 78) return 'B';
-  return time < 90 ? 'C' : 'D';
+  if (time < 80 && !p.penalty && p.score >= 6000 && p.landed >= 1) return 'S';
+  if (time < 88 && p.score >= 3000) return 'A';
+  if (time < 95) return 'B';
+  return time < 100 ? 'C' : 'D';
 }
 export const gearLevel = (grade) => (grade === 'S' || grade === 'A' ? 2 : grade ? 1 : 0);
 
@@ -33,7 +33,7 @@ export function capture(track, p) {
     ].map((v) => Math.round(v * 1000) / 1000),
   );
 }
-export function validRecord(record, length) {
+export function validRecord(record, length, start = 0) {
   const path = record?.path;
   return (
     Number.isFinite(record?.time) &&
@@ -42,7 +42,7 @@ export function validRecord(record, length) {
     path.length >= 2 &&
     path.length <= 3000 &&
     path[0]?.[0] === 0 &&
-    path[0]?.[1] === 0 &&
+    path[0]?.[1] === start &&
     path.at(-1)?.[1] >= length &&
     path.at(-1)[1] < length + 1 &&
     path.every(

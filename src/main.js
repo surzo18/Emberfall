@@ -1,9 +1,11 @@
+import { workouts, practiceAt, summit } from './highland.js';
+import { localCue, nearbyThreat } from './guidance.js';
 import { capture, replay, rank, gearLevel, validRecord } from './record.js';
 import { duration, resultTime } from './flow.js';
 import { approach, arch, collapseAt, lastLanding } from './routes.js';
 import { action, controls } from './controls.js';
 import { moves, perfectWindow, timeScale } from './freestyle.js';
-import { caldera, fresh, step, sectionAt, boundaries } from './course.js';
+import { caldera, startRun, step, sectionAt, boundaries } from './course.js';
 import { world } from './world.js';
 import { createSound } from './sound.js';
 const touch = matchMedia('(pointer:coarse)').matches;
@@ -16,7 +18,7 @@ const sound = createSound(),
   held = new Set(),
   look = { x: 0, y: 0 };
 let run = 0,
-  p = fresh(),
+  p = startRun(),
   muted = false,
   flash = 0,
   stamp = 0,
@@ -34,16 +36,18 @@ const cameras = { eyes: 'Z očí · 360°', steady: 'Stabilná' };
 const goals = [
   ['2× FLOW', (p) => p.bursts >= 2],
   ['Oba mosty', (p) => p.mines === 2],
-  ['Čas pod 1:07', (p) => resultTime(p) < 67],
+  ['Čas pod 1:20', (p) => resultTime(p) < 80],
 ];
 const points = (n) => n.toLocaleString('sk-SK');
 let path = [],
   recordPath = null,
   ghostOn = true,
+  clears = 0,
+  ace = false,
   unlocked = 0,
   kit = 0;
 const kits = ['Magma', 'Ľadovec', 'Polárna žiara'];
-const records = 'emberfall-07-' + caldera.id;
+const records = 'emberfall-08-' + caldera.id;
 try {
   let savedRun;
   try {
@@ -51,11 +55,14 @@ try {
   } catch {
     // A damaged replay must not reset preferences or earned equipment.
   }
-  if (validRecord(savedRun, caldera.length)) {
+  if (validRecord(savedRun, caldera.length, summit)) {
     best = savedRun.time;
     recordPath = savedRun.path;
   }
   ghostOn = localStorage.getItem(records + '-ghost') !== 'false';
+  clears = Number(localStorage.getItem(records + '-eruptions')) & 15;
+  ace = localStorage.getItem(records + '-ace') === 'true';
+  run = Number(localStorage.getItem(records + '-next')) & 3;
   const earned = Number(localStorage.getItem(records + '-earned'));
   unlocked = earned === 2 ? 2 : best || earned === 1 ? 1 : 0;
   const chosen = Number(localStorage.getItem(records + '-kit'));
@@ -123,7 +130,7 @@ function updateGear() {
     el.disabled = i > unlocked;
     el.setAttribute('aria-pressed', String(i === kit));
     el.querySelector('small').textContent =
-      i === kit ? 'Vybrané' : i <= unlocked ? 'Vybrať' : i === 1 ? 'Dokonči zjazd' : 'Získaj A alebo S';
+      i === kit ? 'Vybrané' : i <= unlocked ? 'Vybrať' : i === 1 ? 'Dokonči zjazd' : '2 erupcie a A alebo S';
     el.onclick = () => {
       if (i > unlocked) return;
       p.kit = kit = i;
@@ -169,33 +176,89 @@ function showGoals(success) {
     } catch {}
   }
 }
-for (let s of boundaries) {
-  let i = document.createElement('i');
-  i.style.left = (100 * s) / caldera.length + '%';
-  $('line').append(i);
+function paintRoute() {
+  $('line').replaceChildren($('fill'));
+  for (const s of [0, ...boundaries]) {
+    if (s <= p.from || s >= p.to) continue;
+    let i = document.createElement('i');
+    i.style.left = (100 * (s - p.from)) / (p.to - p.from) + '%';
+    $('line').append(i);
+  }
 }
+paintRoute();
 function release() {
   held.clear();
   trick = null;
   jump = down = false;
   look.x = look.y = 0;
 }
+function failureTip(p) {
+  if (p.cause === 'spire') return 'Druhý náraz do skaly. Šípkami mier do stredu kruhu.';
+  if (p.cause === 'cliff')
+    return p.missReason === 'wide'
+      ? 'Príliš ďaleko nabok. Pred dopadom mier do stredu.'
+      : 'Príliš nízko. Pred dopadom stúpaj šípkou hore.';
+  return 'Pri hrane pusť smer a pribrzdi.';
+}
 function change(status) {
   p.status = document.body.dataset.mode = status;
   if (status === 'ride') return;
   release();
-  showGoals(status === 'win');
+  const race = !p.training;
+  showGoals(race && status === 'win');
+  $('switchRun').hidden = !race || status === 'pause';
+  show('switchRun', 'Iná erupcia ›');
+  $('trainHere').hidden = !(race && status === 'lose');
+  $('race').hidden = race;
+  if (!$('trainHere').hidden) show('trainHere', 'Trénovať · ' + workouts[practiceAt(p.s)][0]);
   sound.update({ active: false });
   if (status === 'ready') {
+    show('level', 'ERUPCIA 0' + (run + 1) + '   /   KALDERA');
     show('record', bestText());
     return;
   }
   const pause = status === 'pause',
     success = status === 'win';
+  if (p.training) {
+    show('level', p.free ? 'VOĽNÁ JAZDA' : 'TRÉNING  /  ' + workouts[p.workout][0].toUpperCase());
+    show('title', pause ? 'Pauza' : success ? 'Hotovo!' : 'Pád!');
+    show(
+      'desc',
+      pause
+        ? 'Pokračuj, keď budeš pripravený.'
+        : success
+          ? 'Úsek zvládnutý. Tréning sa nepočíta do rekordov.'
+          : failureTip(p),
+    );
+    show(
+      'stats',
+      'Triky ' +
+        p.landed +
+        '   ·   Drifty ' +
+        p.drifts +
+        '   ·   Pády ' +
+        p.spills +
+        (p.free ? '' : '   ·   Kruhy ' + p.ringCount),
+    );
+    show('record', '');
+    show('earned', '');
+    $('start').querySelector('span').textContent = pause ? 'Pokračovať' : 'Ešte raz';
+    return;
+  }
   const total = resultTime(p);
   const grade = rank(p),
     before = unlocked;
-  unlocked = Math.max(unlocked, gearLevel(grade));
+  if (success) {
+    clears |= 1 << p.pattern;
+    ace ||= gearLevel(grade) === 2;
+    const two = !!(clears & (clears - 1));
+    unlocked = Math.max(unlocked, ace && two ? 2 : 1);
+    try {
+      localStorage.setItem(records + '-eruptions', String(clears));
+      localStorage.setItem(records + '-ace', String(ace));
+      localStorage.setItem(records + '-next', String((run + 1) % 4));
+    } catch {}
+  }
   show(
     'earned',
     before === unlocked ? '' : 'Odomknutá výbava  ·  ' + kits.slice(before + 1, unlocked + 1).join(' + '),
@@ -206,7 +269,7 @@ function change(status) {
     } catch {}
   let record = success && (!best || total < best);
   if (record) {
-    capture(path, p);
+    if (!p.training) capture(path, p);
     recordPath = path;
     best = total;
     try {
@@ -227,6 +290,8 @@ function change(status) {
       p.bursts +
       '   ·   Triky ' +
       p.landed +
+      (p.drifts ? '   ·   Drifty ' + p.drifts : '') +
+      (p.lines ? '   ·   Skratky ' + p.lines + '/3' : '') +
       '   ·   Kruhy ' +
       p.ringCount +
       ' / ' +
@@ -238,13 +303,13 @@ function change(status) {
     time: ['ČAS VYPRŠAL', 'Nestihol si!', 'Každá brána pridá tri sekundy.'],
     edge: ['MIMO TRATE', 'Pád!', 'Pri varovaní pusť smer alebo pribrzdi.'],
     spire: ['DRUHÝ NÁRAZ', 'Pád!', 'Leť šípkami. Tyrkysový zameriavač znamená dobrý smer.'],
-    cliff: ['MINUL SI TRAŤ', 'Pád!', 'Pred pristátím mier na oranžový kruh a vyrovnaj let.'],
+    cliff: ['MINUL SI TRAŤ', 'Pád!', failureTip(p)],
   }[p.cause];
   show(
     'level',
     pause
       ? 'TRAŤ 01  /  ' + sectionAt(p.s).toUpperCase()
-      : 'KALDERA   /   ' + (success ? 'HODNOTENIE  ' + grade : failure[0]),
+      : 'KALDERA   /   ' + (success ? 'ERUPCIA 0' + (run + 1) + '   /   HODNOTENIE  ' + grade : failure[0]),
   );
   show('title', pause ? 'Pauza' : success ? 'Unikol si!' : failure[1]);
   show(
@@ -259,9 +324,9 @@ function change(status) {
           ' s   −   ' +
           p.precision +
           ' s za presnosť'
-      : Math.floor(p.s) +
+      : Math.floor(p.s - p.from) +
           ' m z ' +
-          caldera.length +
+          (p.to - p.from) +
           ' m   ·   ' +
           (pause ? 'Zostáva ' + format(p.remaining) : failure[2]),
   );
@@ -275,15 +340,23 @@ function change(status) {
           ? 'Nový rekord v štýle!'
           : bestText(),
   );
-  $('start').querySelector('span').textContent = pause ? 'Pokračovať' : 'Skúsiť znova';
+  $('start').querySelector('span').textContent = pause
+    ? 'Pokračovať'
+    : success
+      ? 'Ďalšia erupcia'
+      : 'Skúsiť znova';
+  $('switchRun').hidden = success || pause;
 }
-function start(reset = false) {
-  if (!scene || $('guide').open || $('locker').open) return;
+function start(reset = false, workout = p.workout) {
+  if (!scene || $('guide').open || $('locker').open || $('training').open) return;
   if (reset || p.status !== 'pause') {
-    p = fresh(caldera, run++ % 2);
+    if (!reset && p.status === 'win' && !p.training && workout < 0) run = (run + 1) % 4;
+    p = startRun(run, workout);
+    document.body.dataset.training = p.free ? 'free' : p.training ? 'practice' : 'race';
+    paintRoute();
     applyMode();
     path = [];
-    capture(path, p);
+    if (!p.training) capture(path, p);
     show('pace', '');
     show('radio', '');
     flash = 0;
@@ -301,6 +374,29 @@ function pause() {
   if (p.status === 'ride') change('pause');
   else if (p.status === 'pause') start();
 }
+function choose(workout) {
+  $('training').close();
+  start(true, workout);
+}
+for (const [i, [label, from, to, desc]] of workouts.entries()) {
+  const b = document.createElement('button');
+  b.dataset.workout = i;
+  const title = document.createElement('strong'),
+    meta = document.createElement('small');
+  title.textContent = label;
+  meta.textContent = i ? to - from + ' m · ' + desc : desc;
+  b.append(title, meta);
+  b.onclick = () => choose(i);
+  $('lessons').append(b);
+}
+$('train').onclick = () => $('training').showModal();
+$('quitTraining').onclick = () => $('training').close();
+$('trainHere').onclick = () => choose(practiceAt(p.s));
+$('race').onclick = () => choose(-1);
+$('switchRun').onclick = () => {
+  run = (run + 1) % 4;
+  start(true, -1);
+};
 $('pause').onclick = pause;
 $('start').onclick = () => start();
 $('retry').onclick = () => start(true);
@@ -330,7 +426,7 @@ function press(code) {
   held.add(code);
 }
 addEventListener('keydown', (e) => {
-  if ($('guide').open || $('locker').open || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('guide').open || $('locker').open || $('training').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const code = e.code;
   if (code === 'Enter' && document.activeElement?.tagName === 'BUTTON' && p.status !== 'ride') return;
   if (code === 'Enter' && p.status === 'ride') e.preventDefault();
@@ -385,16 +481,24 @@ function toast(text, sec = 1.1, tint = '#94fffc') {
 }
 function emit(name, o, value) {
   const pan =
-    name === 'fracture'
-      ? o.x * 0.7
-      : name === 'near'
-        ? Math.sign(o.x - p.x)
-        : o
-          ? (o.x - p.x) / 12
-          : name === 'spin' || name === 'edge'
-            ? value
-            : 0;
+    name === 'crack' || name === 'quake'
+      ? (o?.side || 0) * 0.8
+      : name === 'spill'
+        ? p.spillSide * 0.7
+        : name === 'fracture'
+          ? o.x * 0.7
+          : name === 'near'
+            ? Math.sign(o.x - p.x)
+            : o
+              ? (o.x - p.x) / 12
+              : name === 'spin' || name === 'edge'
+                ? value
+                : 0;
   if (name !== 'lose' || !['spire', 'edge', 'cliff'].includes(p.cause)) sound.play(name, pan, p.ringStreak);
+  if (name === 'line') toast('Skratka ' + p.lines + ' / 3  ·  −1 s', 1.22, '#fff093');
+  if (name === 'drift') toast('Drift   +175 b.', 0.85);
+  if (name === 'recover') toast('Späť na doske   +12 ϟ', 0.88);
+  if (name === 'vent') flash = 0;
   if (name === 'flag') toast('Vlajka ' + p.flags + ' / 3   +350 b.', 0.93, '#fff2a1');
   if (name === 'precision') toast('Presnosť   •   −2 s z výsledku', 1.3, '#fff2a1');
   if (name === 'flow') toast('FLOW   •   4 s', 0.93, '#fff2a1');
@@ -425,15 +529,17 @@ function emit(name, o, value) {
   if (name === 'near') toast('Tesne!   +100 b.', 0.72);
   if (name === 'hit')
     toast(
-      (o.kind === 'jet'
-        ? 'Gejzír'
-        : o.kind === 'roller'
-          ? 'Balvan'
-          : o.kind === 'river'
-            ? 'Láva'
-            : o.kind === 'break'
-              ? 'Prepad'
-              : 'Náraz') +
+      (o.kind === 'slide'
+        ? 'Zával'
+        : o.kind === 'jet'
+          ? 'Gejzír'
+          : o.kind === 'roller'
+            ? 'Balvan'
+            : o.kind === 'river'
+              ? 'Láva'
+              : o.kind === 'break'
+                ? 'Prepad'
+                : 'Náraz') +
         '  −' +
         value +
         ' s',
@@ -449,19 +555,22 @@ function emit(name, o, value) {
   if (name === 'win' || name === 'lose') change(name);
 }
 const transmissions = [
-  [22, 104, 'Stratili sme stroj. Mier na pobrežie!'],
+  [-615, -548, 'Stratili sme stroj. Mier na pobrežie!'],
+  [-548, -477, 'Tyrkysové brány na bokoch skrátia výsledný čas.'],
+  [-318, -219, 'Na drift podrž brzdu a smer. Potom brzdu pusť.'],
+  [60, 155, 'Po odraze leť šípkami. Hore stúpaš, dole klesáš.'],
   [475, 556, 'Prejdi bočnými bránkami a nabi FLOW.'],
   [747, 832, 'Pozor, baňa sa rúca!'],
   [1360, 1450, 'Les je v plameňoch. Drž smer!'],
-  [1830, 1920, 'Most nevydrží. Roztiahni krídla!'],
+  [1815, 1940, 'Letíš automaticky. Šípky riadia smer aj výšku.'],
   [2490, 2600, 'Vidíme ťa. Pristávacia plošina je voľná.'],
 ];
 function hud(dt) {
-  const cue = transmissions.find(([a, b]) => p.s >= a && p.s < b);
+  const cue = !p.free && transmissions.find(([a, b]) => p.s >= a && p.s < b);
   if (cue && cue !== p.radio) sound.play('radio');
   p.radio = cue;
   show('radio', cue && !p.trick && !p.rear ? cue[2] : '');
-  if (ghostOn && recordPath && p.status === 'ride') {
+  if (!p.training && ghostOn && recordPath && p.status === 'ride') {
     const { gap, pose } = replay(recordPath, p);
     p.ghost = pose;
     show(
@@ -539,10 +648,19 @@ function hud(dt) {
     );
     $('flight').classList.toggle('perfect', p.brace === true || (ready && p.brace === null));
   }
-  show('clock', format(p.remaining));
+  show('clock', format(Math.max(0, p.remaining)));
   $('clock').style.color = p.remaining < 12 ? '#ff6431' : '';
   show('stage', p.rift ? (p.gliding ? p.rift.name : 'Banský most') : sectionAt(p.s));
-  show('distance', Math.max(0, Math.ceil(caldera.length - p.s)) + ' m do cieľa');
+  show('distance', Math.max(0, Math.ceil(p.to - p.s)) + (p.training ? ' m do konca' : ' m do cieľa'));
+  if (p.training) show('stage', p.free ? 'Voľná jazda' : 'Tréning · ' + sectionAt(p.s));
+  show(
+    'slideCue',
+    p.drift > 0.4 && !p.spill && !p.hang
+      ? p.slideTime >= 0.34 && p.slideTime < 1.6
+        ? 'DRIFT   ·   PUSŤ BRZDU'
+        : 'DRIFT'
+      : '',
+  );
   $('fill').style.width = p.progress * 100 + '%';
   show('speed', String(Math.round(p.speed * 3.6)));
   $('charge').style.width = p.energy + '%';
@@ -589,9 +707,7 @@ function hud(dt) {
   if (p.rear && !p.hang) warning = lead > 165 ? 'Vlna ďaleko za tebou' : 'Pohľad dozadu';
   else if (!warning && lead < 23 && !p.hang) warning = p.energy > 3 ? 'Vlna!  •  Turbo' : 'Vlna za tebou!';
   if (Math.abs(p.x) <= 9.5 && p.threat && !avoid && !now && !(secs < 1 && !p.hang) && !p.rear)
-    warning =
-      (p.threat.kind === 'jet' ? 'Gejzír' : 'Balvan') +
-      (p.threat.x > 0 ? '   •   ← Vľavo' : '   •   Vpravo →');
+    warning = nearbyThreat(p) || warning;
   if (p.balance > 0.28 && !p.gliding) warning = p.x > 0 ? '←   Od okraja!' : 'Od okraja!   →';
   const fork = approach(p.s);
   $('fork').hidden = !fork || fork.final || p.rear || !!p.trick;
@@ -631,6 +747,9 @@ function hud(dt) {
     }
   }
   $('warning').classList.toggle('collapse', !!fork?.final);
+  const cueText = localCue(p, touch);
+  if (cueText && (!avoid || p.spill || cueText.startsWith('Zával'))) warning = cueText;
+  if (p.spill) flash = 0;
   show('warning', warning);
   $('warning').classList.toggle('now', now);
 }
@@ -651,8 +770,8 @@ function tick(t) {
       simTime += substep;
       const before = p.s;
       step(p, k, substep, emit);
-      if (before < 22 && p.s >= 22) sound.play('eruption', 0.45);
-      if (p.status === 'ride') capture(path, p);
+      if (!p.free && before < summit + 22 && p.s >= summit + 22) sound.play('eruption', 0.45);
+      if (!p.training && p.status === 'ride') capture(path, p);
       jump = k.jump = false;
       trick = k.trick = null;
     }
@@ -672,7 +791,7 @@ function tick(t) {
     p.shake = Math.max(0, p.shake - 2 * dt);
     p.hit = Math.max(0, p.hit - 1.6 * dt);
   }
-  if (p.status === 'ride' && Math.min(p.remaining, (p.s - p.wave) / 3) < 14) {
+  if (!p.training && p.status === 'ride' && Math.min(p.remaining, (p.s - p.wave) / 3) < 14) {
     const closing = 1 - Math.min(p.remaining, (p.s - p.wave) / 3) / 14;
     $('shade').style.boxShadow =
       'inset 0 0 ' +

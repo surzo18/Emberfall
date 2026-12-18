@@ -1,3 +1,4 @@
+import { summit } from './highland.js';
 import * as T from 'three';
 import { createHelicopter } from './rescue.js';
 import { center, elevation } from './course.js';
@@ -30,13 +31,13 @@ export function createPrologue(scene, M) {
   );
   group.add(debris, fire, bomb);
   return (t, p) => {
-    const s = p.s;
-    group.visible = s < 250;
+    const s = p.s - summit;
+    group.visible = s < 250 && !p.free;
     if (!group.visible) return;
     const u = Math.min(1, s / 56),
       hit = smooth((s - 22) / 34);
-    const x = 14 - 11 * smooth(s / 26) + 12 * hit,
-      a = 30 + 54 * u;
+    const x = 6 - 3 * smooth(s / 26) + 24 * hit,
+      a = summit + 30 + 54 * u;
     craft.root.position.set(
       center(a) + x,
       elevation(a) + 12 + 6 * Math.sin(u * Math.PI) - 10 * hit + 0.42 * Math.cos(t * 2),
@@ -45,7 +46,7 @@ export function createPrologue(scene, M) {
     craft.root.rotation.set(0.11 - 0.46 * hit, -1.05 - 5.7 * hit, 0.06 * Math.cos(t) - 1.9 * hit, 'YXZ');
     craft.update(t);
     const distance = Math.max(0, 22 - s);
-    bomb.visible = s < 22;
+    bomb.visible = p.status !== 'ready' && s < 22;
     bomb.position
       .copy(craft.root.position)
       .add(new T.Vector3(-distance * 1.35, distance * 0.68, -distance * 0.37));

@@ -10,6 +10,10 @@ import { paint, random, materials } from './surfaces.js';
 import { createCoast } from './coast.js';
 import { createTunnel } from './tunnel.js';
 import { createWoods } from './woods.js';
+import { createBowl } from './bowl.js';
+import { createRockslide } from './rockslide.js';
+import { summit } from './highland.js';
+import { createVent } from './vent.js';
 import { createGhost } from './ghost.js';
 import { createPrologue } from './prologue.js';
 import { createAtmosphere } from './atmosphere.js';
@@ -114,9 +118,16 @@ export function world(canvas, level) {
     return sprite;
   }
 
-  const regions = [createGhost, createPrologue, createTunnel, createWoods, createCoast].map((create) =>
-    create(scene, M, level),
-  );
+  const regions = [
+    createBowl,
+    createRockslide,
+    createVent,
+    createGhost,
+    createPrologue,
+    createTunnel,
+    createWoods,
+    createCoast,
+  ].map((create) => create(scene, M, level));
   const chunks = [],
     bindings = [],
     r = level.width * 0.5;
@@ -228,7 +239,7 @@ export function world(canvas, level) {
   const panels = [signMat('01  /  +3 s'), signMat('02  /  +3 s'), signMat('03  /  +3 s')];
   const events = objects(level),
     len = 80;
-  for (let start = -len; start < level.length; start += len) {
+  for (let start = summit; start < level.length; start += len) {
     let group = new T.Group();
     scene.add(group);
     chunks.push({ start, group });
@@ -254,7 +265,7 @@ export function world(canvas, level) {
           : geo,
         M.rock,
         center(s) + x,
-        floor(s, Math.max(-r, Math.min(r, x))) + y,
+        floor(s, s < 0 ? x : Math.max(-r, Math.min(r, x))) + y,
         -s,
         w,
         h,
@@ -265,7 +276,7 @@ export function world(canvas, level) {
         tint,
       );
     }
-    if (!inside(start)) {
+    if (start >= 0 && !inside(start)) {
       const nearby = events.filter(
         (o) =>
           o.s >= start - 20 &&
@@ -567,11 +578,18 @@ export function world(canvas, level) {
         glow(c, hot, 0, 1.9, 0, 8, 10);
         glow(group, hot, X, Y + 0.3, z, 7, 2.4);
         bindings.push({ o, c, y: Y, ring });
-      } else if (kind === 'flag') {
+      } else if (kind === 'flag' || kind === 'cut') {
         for (const side of [-1, 1]) {
           const u = side * radius,
             y = floor(s, x + u);
           block(iron, X + u, y + 2.35, z, 0.12, 4.9, 0.12);
+          if (kind === 'cut') {
+            block(iron, X + u, y + 3.45, z, 0.34, 7.3, 0.36);
+            block(cyan, X + u, y + 4.65, z + 0.2, 0.21, 4.7, 0.15);
+            block(white, X + u, y + 7.13, z, 0.44, 0.28, 0.44);
+            for (let j = 0; j < 3; j++)
+              block(cyan, X + u - side * (0.6 + j * 0.99), y + 5.9, z, 0.73, 0.19, 0.19);
+          }
           block(cyan, X + u, y + 2.7, z, 0.16, 3.8, 0.16);
           batch(plane, flag, X + u + side * 0.54, y + 3.45, z, 1.08, 2.46, 1, 0, -side * 0.27);
           glow(group, blue, X + u, y + 4.6, z + 0.09, 2.2);
@@ -659,17 +677,21 @@ export function world(canvas, level) {
     const forest = ease(1320, 1380) * (1 - shore);
     scene.fog.color.copy(smoke[0]).lerp(smoke[1], mine).lerp(smoke[2], forest).lerp(smoke[3], shore);
     const blend = (v, a, b, c) => v + (a - v) * mine + (b - v) * forest + (c - v) * shore;
-    scene.fog.density = blend(scene.fog.density, 0.017, 0.0145, 0.0031);
+    scene.fog.density =
+      blend(scene.fog.density - 0.0047 * (1 - ease(-140, 0)), 0.017, 0.0145, 0.0031) +
+      p.ash * (p.stable ? 0.002 : 0.006);
+    scene.fog.color.lerp(smoke[1], p.ash * 0.53);
     sun.intensity = blend(sun.intensity, 0.32, 1.65, 2.5);
     hemi.intensity = blend(hemi.intensity, 0.8, 1.15, 1.8);
     rim.intensity = blend(rim.intensity, 0.44, 1.2, 1.35);
     embers.visible = shore < 0.9;
     for (const region of regions) region(t, p, camera);
-    sky(t, camera, progress, flash);
+    sky(t, camera, Math.max(0, s / level.length), flash);
     M.lava.uniforms.clock.value = t;
     const behind = p.rear || p.cause || (p.trick && p.cameraMode === 'eyes') ? 175 : 21;
     for (const { start, group } of chunks)
-      group.visible = start + len > s - behind && start < s + 222 + skyOpenness * 144;
+      group.visible =
+        (!p.free || start >= 0) && start + len > s - behind && start < s + 222 + skyOpenness * 144;
     for (const { o, c, y, ring, baseGlow } of bindings) {
       const d = o.s - s;
       if (d < -behind || d > 230 + skyOpenness * 144) continue;

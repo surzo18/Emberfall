@@ -40,3 +40,32 @@ export function freeride(p, side) {
   }
   return keys;
 }
+
+// Follow either the thermal updraft or the three outside time gates.
+export function plan(p, route = 0, style = 0) {
+  const k = pilot(p, !!(route & (p.s < 750 ? 1 : 2)));
+  const s = p.s;
+  function aim(x, f = 0.16, eps = 1.1) {
+    const dx = x - p.x - f * p.vx;
+    k.steer = Math.abs(dx) < eps ? 0 : Math.sign(dx);
+  }
+  if (s < 0) {
+    const side = -p.slides[0]?.side || 1;
+    let target = 0;
+    if (style > 0) target = s < -475 ? 24 * side : s < -245 ? 29 * side : s < -90 ? 21 * side : 0;
+    else if (s > -454 && s < -315) target = side * 12;
+    aim(target, 0.29);
+    if (p.hang && p.airLeft > 1 && !p.trick && style === 0) k.trick = 'back';
+  } else if (s > 32 && s < 87) aim(6);
+  else if (s > 650 && s < 737) aim(5);
+  else if (s > 735 && s < 802) aim(-5);
+  else if (s > 802 && s < 850) aim(2);
+  else if (s > 1440 && s < 1507) aim(6);
+  else if (s > 1637 && s < 1672) aim(5);
+  else if (s > 1740 && s < 1820) aim(-p.slides.at(-1).side * 5);
+  else if (s > 2386 && s < 2415) aim(-6);
+  if (s > 1462 && s < 1507 && p.variant) aim(-0.6);
+  if (s > 2348 && s < 2386 && p.variant) aim(1.7);
+  if (p.spill) k.jump = p.spill < 1;
+  return k;
+}
