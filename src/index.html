@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Emberfall 0.5 — Kaldera</title>
+<title>Emberfall 0.6 — Kaldera</title>
 <style>/*STYLES*/</style>
 </head>
 <body data-mode="loading">
@@ -16,7 +16,7 @@
 <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
 </defs></svg>
 <header>
- <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD <span class="version">0.5</span></div>
+ <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD <span class="version">0.6</span></div>
  <div id="tools">
  <button id="mode" title="Kamera pri trikoch (V)" aria-label="Z očí · 360°"><svg viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="2"><path d="M3 9V5h5m8 0h5v4M3 15v4h5m8 0h5v-4M2 12h20"/><circle cx="12" cy="12" r="3" fill="#12121c"/></g></svg><span>Z očí · 360°</span></button>
  <button class="icon" id="sound" title="Zvuk (M)" aria-label="Vypnúť zvuk"><svg><use href="#speaker"/></svg></button>
@@ -25,9 +25,9 @@
  </div>
 </header>
 <main id="menu">
- <div class="eyebrow"><i></i><span id="level">NO WAY BACK &nbsp; / &nbsp; KALDERA</span></div>
+ <div class="eyebrow"><i></i><span id="level">FLOW &nbsp; / &nbsp; KALDERA</span></div>
  <h1 id="title">EMBER<em>FALL</em></h1>
- <div id="desc"><strong>2,36 km · 86 sekúnd</strong> na únik pred lávou.<br>Vyber si most alebo preleť nad priepasťou.</div>
+ <div id="desc"><strong>2,36 km · 86 sekúnd</strong> na únik pred lávou.<br>Riskuj, nabi adrenalín a zrýchli vo FLOW.</div>
  <div id="stats"></div><div id="record"></div>
  <div id="goals" aria-label="Výzvy na úspešný zjazd"></div>
  <div class="row"><button id="start" class="cta"><svg><use href="#arrows"/></svg><span>Spustiť zjazd</span></button>
@@ -43,6 +43,7 @@
  <div id="chase"><svg><use href="#mount"/></svg> VLNA <b id="gap"></b></div></div>
  <div id="timer"><span id="clock"></span><small>ZOSTÁVA</small></div>
  <div id="style"><small>ŠTÝL</small><span id="points">0</span><span id="mult"></span></div>
+ <div id="adrenaline"><div><span id="stateLabel">ADRENALÍN</span><b id="meterValue"></b></div><div class="segments"><i id="adFill"></i></div><strong id="damage" hidden>KRÍDLO POŠKODENÉ</strong></div>
  <div id="flight" hidden>
   <div id="trickname"></div><div class="meter"><div id="zone"></div><i id="cursor"></i></div>
   <div id="cue"></div>
@@ -61,15 +62,17 @@
  <p>Doska sa rozbehne sama. Pred priepasťou si vyber stranu. Oranžová vedie na banský most, tyrkysová do vzduchu. Pri tretej priepasti sa most zrúti.</p>
  <label id="layout"><input type="checkbox" id="classic"> Pôvodné ovládanie z verzie 0.2</label>
  <dl>
- <dt id="steerGuide"></dt><dd>Zatáčaj. Podrž W na turbo, S na brzdenie. Kryštály dopĺňajú energiu.</dd>
- <dt>Wingsuit</dt><dd>Otvorí sa sám. Leť šípkami alebo použi A / D na smer, W na klesanie a S na stúpanie. Malý zameriavač ukáže, kam smeruješ. Keď je tyrkysový, mieriš do kruhu. Za posledným kruhom sa vráť do stredu a pusť výškové ovládanie.</dd>
+ <dt id="steerGuide"></dt><dd>Zatáčaj. Podrž W na turbo, S na brzdenie. Kryštály dopĺňajú energiu. Pri šmyku pusť smer alebo pribrzdi. Ak budeš tlačiť dosku cez okraj, spadneš.</dd>
+ <dt>Wingsuit</dt><dd>Otvorí sa sám. Leť šípkami alebo použi A / D na smer, W na klesanie a S na stúpanie. Malý zameriavač ukáže, kam smeruješ. Keď je tyrkysový, mieriš do kruhu. Druhý náraz v jednom lete ukončí jazdu. Mier na oranžový kruh a vyrovnaj let, aby si doletel na trať.</dd>
  <dt>Enter / Space</dt><dd>Skoč na pokyn <strong>SKOČ!</strong> Pred dopadom v tyrkysovej zóne stlač znova pre bonus. Bez stlačenia pristaneš bežne.</dd>
  <dt id="trickGuide"></dt><dd><span id="trickText"></span> Trik spustí aj skok. Na rampe môžeš spojiť dva triky, druhý zadaj počas prvého.</dd>
+ <dt>Presnosť</dt><dd>Z výsledného času si odpočítaš 2 s za každý čistý prelet cez všetkých 5 kruhov s presným pristátím alebo prejazd mostom bez nárazu s aspoň 10 kryštálmi.</dd>
+ <dt>FLOW</dt><dd>Za triky, presné dopady, tesné prejazdy a kruhy získavaš adrenalín. Pri 100 % na 4 sekundy zrýchliš a turbo nemíňa energiu. Náraz sériu zruší.</dd>
  <dt>V</dt><dd>Celú otočku aj salto vidíš z očí jazdca. Na zemi môžeš prepnúť na stabilný horizont.</dd>
  <dt>B / L</dt><dd>Podrž B na pohľad dozadu alebo L na dosku. Ťahaním myšou sa rozhliadneš.</dd>
  <dt>Esc / R</dt><dd>Pauza alebo nový zjazd. Na dotykovej obrazovke použi tlačidlá na okrajoch.</dd>
  </dl>
- <p>Brány pridajú 3 s, každých 6 kryštálov v rade pridá 1 s. Náraz stojí 3 s, láva 4 s a tvrdé pristátie 2 s. Výzvy sa uložia po prejazde cieľom.</p>
+ <p>Brány pridajú 3 s, každých 6 kryštálov v rade pridá 1 s. Náraz stojí 3 s, láva 4 s a tvrdé pristátie 2 s. Trestné sekundy sa započítajú aj do výsledného času.</p>
  <button class="cta" id="ok">Rozumiem</button>
 </dialog>
 <script>/*SCRIPT*/</script>

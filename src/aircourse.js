@@ -1,3 +1,4 @@
+import { archway } from './archway.js';
 import * as T from 'three';
 import { center, elevation } from './course.js';
 import { paint } from './surfaces.js';
@@ -131,7 +132,13 @@ export function createAirCourse(scene, M) {
       }
       return { obj, wheel };
     });
-    const dangers = Array.from({ length: 3 }, () => {
+    const eye = r.id > 0 ? archway(M, r.id) : null;
+    const dangers = Array.from({ length: 3 }, (_, i) => {
+      if (i === 1 && eye) {
+        g.add(eye);
+        return eye;
+      }
+
       const rock = new T.Group();
       g.add(rock);
       const shaft = new T.Mesh(basalt, M.rock);
@@ -168,7 +175,7 @@ export function createAirCourse(scene, M) {
       dangers.forEach((obj, i) => {
         const o = path.stacks[i];
         obj.visible = !o.struck && o.s > p.s - 6;
-        obj.position.set(center(o.s) + o.x, elevation(o.s) + o.top, -o.s);
+        obj.position.set(center(o.s) + o.x, elevation(o.s) + (o.arch ? o.y + 1.55 : o.top), -o.s);
       });
     }
   };

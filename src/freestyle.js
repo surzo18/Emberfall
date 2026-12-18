@@ -1,3 +1,4 @@
+import { charge, breakFlow, duration } from './flow.js';
 // Take-off and gravity are measured along the slope normal. This keeps the
 // touchdown indicator and the collision test on the same timeline.
 const gravity = 22;
@@ -88,7 +89,10 @@ export function land(p, emit) {
   const failed = p.trick !== null || p.spoiled;
   const perfect = p.brace === true && !failed;
   p.shake = Math.max(p.shake, failed ? 0.76 : perfect ? 0.12 : 0.35);
+  p.impactLoad = perfect ? 0.05 : failed ? 1 : Math.min(1, p.hang * 0.43 + Math.abs(p.vx) * 0.02);
+  p.balance = perfect ? 0 : Math.min(0.88, p.balance + p.impactLoad * 0.24);
   if (failed) {
+    breakFlow(p, emit);
     p.styleStreak = 0;
     if (!p.spoiled) {
       p.misses++;
@@ -107,18 +111,23 @@ export function land(p, emit) {
     }
     if (perfect) {
       p.perfects++;
-      p.speed = Math.min(49, p.speed + 3);
+      p.speed = Math.min(49 + 8 * p.flowPower, p.speed + 3);
     }
     p.energy = Math.min(100, p.energy + count * 5 + (perfect ? 9 : 0));
+    if (!perfect) p.speed = Math.max(10, p.speed - p.impactLoad * 1.6);
     emit('land');
     if (perfect || count) emit(perfect ? 'perfect' : 'trick', null, Math.round(points));
   }
+  if (!failed)
+    charge(p, p.combo.length * 29 + (perfect ? 23 : 0) + (p.overLava && p.combo.length ? 32 : 0), emit);
+  p.overLava = false;
   Object.assign(p, resetAir());
 }
 export function suspension(p, dt, glance) {
   const u = (p.elapsed - p.touchdown) * 9;
-  p.compress = u < 4 ? Math.sin(Math.min(Math.PI, u * 0.79)) * Math.exp(-u * 0.46) * 1.8 : 0;
-  p.tuck += (Math.min(1, p.air * 0.73) - p.tuck) * (1 - Math.exp(-dt * 12));
+  p.compress =
+    u < 4 ? (1 + p.impactLoad * 0.42) * Math.sin(Math.min(Math.PI, u * 0.79)) * Math.exp(-u * 0.46) * 1.8 : 0;
+  p.tuck += (Math.max(0, Math.min(1, p.air * 0.73)) - p.tuck) * (1 - Math.exp(-dt * 12));
   p.glance += ((glance ? 1 : 0) - p.glance) * (1 - Math.exp(-dt * 9));
   p.bail = Math.max(0, p.bail - dt * 1.65);
   p.edge = Math.max(0, p.edge - dt * 2.7);
@@ -126,7 +135,9 @@ export function suspension(p, dt, glance) {
 
 // Keep the simulation, countdown and pursuit on a single clock during slow motion.
 export function timeScale(p) {
-  return p.trick && !p.spoiled && !p.stable ? 0.56 : 1;
+  if (p.stable) return 1;
+  if (p.trick && !p.spoiled) return 0.56;
+  return p.flow > duration - 0.65 ? 0.62 + 0.38 * ((duration - p.flow) / 0.65) ** 2 : 1;
 }
 export function rotation(p) {
   const move = moves[p.trick];

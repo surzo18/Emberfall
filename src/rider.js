@@ -283,7 +283,7 @@ export function createRider(camera) {
     const spread = Math.min(aspect, 2.1);
     const size = ((0.00084 * height) / 0.727) * Math.min(1, spread / 1.53);
     const motion = Math.min(1, speed / 36);
-    const lift = Math.min(1, air * 0.66);
+    const lift = Math.max(0, Math.min(1, air * 0.66));
     arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       const wave = Math.sin(time * 2.7 + i * 2.3) * 0.008 + motion * Math.sin(time * 18 + i * 2.5) * 0.006;

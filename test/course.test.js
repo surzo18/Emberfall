@@ -1,3 +1,4 @@
+import { pilot } from './pilot.js';
 import { inside } from '../src/routes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,24 +10,11 @@ function ride(auto) {
     log = {};
   p.status = 'ride';
   while (p.status === 'ride' && p.elapsed < 140) {
-    let risk = p.items.find((o) => !o.done && o.s >= p.s - 4 && ['rock', 'bomb'].includes(o.kind));
-    let river = p.items.find((o) => o.kind === 'river' && o.s > p.s);
-    const target = risk && risk.s - p.s < 40 ? (risk.x >= 0 ? -5 : 5) : 0;
-    step(
-      p,
-      auto
-        ? {
-            steer: Math.sign(target - p.x - p.vx * 0.085),
-            boost: p.energy > 18 || (p.boost > 0.25 && p.energy > 1),
-            jump: river && river.s - p.s < 0.26 * p.speed && p.air === 0,
-          }
-        : hold,
-      dt,
-      (key, o) => {
-        (log[key] ??= []).push(o?.s);
-      },
-    );
-    assert.ok(p.air >= 0 && p.energy >= 0 && p.energy <= 100 && Math.abs(p.x) < 9.5);
+    step(p, auto ? pilot(p, false) : hold, dt, (key, o) => {
+      (log[key] ??= []).push(o?.s);
+    });
+    assert.ok(p.energy >= 0 && p.energy <= 100);
+    assert.ok(p.gliding ? Math.abs(p.x) <= 32 && Number.isFinite(p.air) : p.air >= 0 && Math.abs(p.x) < 9.5);
   }
   console.log({
     state: p.status,

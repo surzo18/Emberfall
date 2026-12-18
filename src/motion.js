@@ -36,7 +36,7 @@ export function createMotion(scene, camera) {
     const vibration = power * shake * 0.052;
     const glancePitch = Math.min(1.18, glance * 1.17 - look.y);
     const dip =
-      Math.min(0.19, air * 0.044) * (1 - p.wings) +
+      Math.max(0, Math.min(0.19, air * 0.044)) * (1 - p.wings) +
       p.wings * (-0.034 + p.dive * 0.16) +
       0.045 * brake +
       compress * 0.078;
@@ -57,7 +57,9 @@ export function createMotion(scene, camera) {
       : incline - 0.068 + 0.17 * power * (incline + p.tilt) - power * dip - glancePitch;
     const roll =
       power *
-        (-(0.112 + 0.235 * p.wings) * lean +
+        (-(0.112 + 0.095 * p.slip + 0.235 * p.wings) * lean -
+          0.19 * p.balance * Math.sign(x) +
+          0.044 * p.balance * Math.sin(t * 21) +
           0.018 * Math.sin(0.28 * s) * speedRatio +
           0.12 * torque +
           0.057 * arc +
@@ -80,9 +82,22 @@ export function createMotion(scene, camera) {
     camera.rotateY(look.x);
     camera.rotateX(pitch - incline + vibration * Math.sin(95 * t) * 0.28);
     camera.rotateZ(roll);
+    if (p.fall) {
+      const seconds = p.fall;
+      const side = Math.sign(p.x) || 1;
+      const drop = 4.9 * seconds ** 2;
+      if (p.gliding && p.cause === 'spire') {
+        camera.position.y -= drop;
+        camera.rotateX(-power * seconds * 0.76);
+      } else if (p.cause === 'edge') {
+        camera.position.y -= Math.min(1.05, drop);
+        camera.position.x += side * seconds * 0.79;
+      }
+      camera.rotateZ(-side * power * Math.min(1, seconds * 1.72) * 0.89);
+    }
     camera.fov =
       (intro ? 68 : 72) +
-      power * (speedRatio * 5 + 7 * p.wings + 5 * boost + 1.6 * tuck) +
+      power * (speedRatio * 5 + 6 * p.flowPower + 7 * p.wings + 5 * boost + 1.6 * tuck) +
       Math.max(0, 1.2 - camera.aspect) * 12;
     const rear = p.cause === 'wave' || (p.rear && !p.hang);
     hands.visible = !rear;
@@ -124,8 +139,8 @@ export function createMotion(scene, camera) {
     );
     deck.root.rotation.set(
       0.03 + 0.1 * tuck * Math.sign(p.vy) * Math.min(1, Math.abs(p.vy) / 9) + 0.11 * arc,
-      -0.082 - twist - 0.016 * p.vx + 0.27 * torque - 0.25 * winding,
-      -0.17 * lean + 0.135 * torque,
+      -0.082 - twist - (0.016 + 0.02 * p.slip) * p.vx + 0.27 * torque - 0.25 * winding,
+      -(0.17 + 0.28 * p.slip) * lean + 0.135 * torque,
       'YXZ',
     );
     deck.update(t, p);

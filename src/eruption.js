@@ -239,12 +239,13 @@ function fracture(scene, M, rand, [start, side, len]) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   const pos = geo.attributes.position;
   let previous = -1;
-  return (t, p) => {
+  return (t, p, active) => {
     const d = start - p.s;
     g.visible = d < 185 && d + len > (p.rear || p.trick || p.cause ? -180 : -6);
     if (!g.visible) return;
-    sign(d);
-    const u = T.MathUtils.clamp((65 - d) / 40, 0, 1);
+    sign(active ? d : -1);
+    pool.visible = active;
+    const u = active ? T.MathUtils.clamp((65 - d) / 40, 0, 1) : 0;
     slabs.visible = u < 1;
     if (!slabs.visible || u === previous) return;
     previous = u;
@@ -273,7 +274,12 @@ function fracture(scene, M, rand, [start, side, len]) {
 export function createEruption(scene, M, level) {
   const rand = random(8095);
   const wave = surge(scene, M, rand);
-  const fractures = level.breaks.map((b) => fracture(scene, M, rand, b));
+  const fractures = level.breaks.flatMap(([s, x, len]) =>
+    [false, true].map((mirror) => {
+      const pieces = fracture(scene, M, rand, [s, mirror ? -x : x, len]);
+      return (t, p) => pieces(t, p, mirror === !!p.variant);
+    }),
+  );
   return (t, p) => {
     wave(t, p);
     for (const update of fractures) update(t, p);

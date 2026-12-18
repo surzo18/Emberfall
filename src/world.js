@@ -1,3 +1,5 @@
+import { createHazards } from './hazardArt.js';
+import { createAshCloud } from './ashcloud.js';
 import { createAirCourse } from './aircourse.js';
 import { createMines } from './mine.js';
 import { createChasms } from './chasm.js';
@@ -37,12 +39,14 @@ export function world(canvas, level) {
     tmp = new T.Object3D();
   const eruption = createEruption(scene, M, level);
   const atmosphere = createAtmosphere(scene, level);
+  const cloud = createAshCloud(scene, M, level);
+  const hazards = createHazards(scene, M, level);
   const chasms = createChasms(scene, M, level);
   const mines = createMines(scene, M, level);
   const skyCourse = createAirCourse(scene, M);
   const split = (s, x) =>
     level.breaks.some(
-      ([start, side, len]) => s >= start && s <= start + len && x * side > 0.5 && Math.abs(x) <= 9.5,
+      ([start, , len]) => s >= start && s <= start + len && Math.abs(x) > 0.5 && Math.abs(x) <= 9.5,
     );
   const solid = (color, rest = {}) => new T.MeshStandardMaterial({ color, ...rest });
   const lit = (color, rest = {}) => new T.MeshBasicMaterial({ color, ...rest });
@@ -620,6 +624,8 @@ export function world(canvas, level) {
     rescue(t, center(base), elevation(base) + 12, -base);
     motion(t, p, look);
     eruption(t, p);
+    cloud(t, p, camera);
+    hazards(t, p);
     chasms(t, p);
     mines(t, p);
     skyCourse(t, p);

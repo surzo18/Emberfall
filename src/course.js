@@ -1,3 +1,6 @@
+import { freshHazards, updateHazards } from './hazards.js';
+import { reward, freshFlow, updateFlow, charge, breakFlow } from './flow.js';
+import { carve } from './carve.js';
 import {
   lastLanding,
   collapseAt,
@@ -90,14 +93,14 @@ export function hillside(s) {
 export const floor = (s, x) =>
   elevation(s) +
   hillside(s) * (0.0065 * x * x + 0.031 * x * Math.sin(s * 0.025) + 0.055 * Math.sin(x * 1.6 + s * 0.55));
-export function objects(level) {
+export function objects(level, variant = 0) {
   let list = [];
   function add(kind, s, x = 0, r = 1) {
     list.push({ kind, s, x, r, index: list.length });
   }
   level.basalt.forEach((a) => add('rock', ...a));
   level.rivers.forEach((s, i) => add('river', s, 0, 6 + i * 0.47));
-  level.breaks?.forEach((a) => add('break', ...a));
+  level.breaks?.forEach(([s, x, len]) => add('break', s, variant ? -x : x, len));
   level.ramps.forEach((a) => add('ramp', ...a, 2.85));
   level.bombs.forEach((a) => add('bomb', ...a, 2.75));
   level.gates.forEach((s) => add('gate', s));
@@ -123,9 +126,12 @@ export function objects(level) {
 export function fresh(level = caldera, variant = 0) {
   return {
     ...freshStyle(),
+    ...freshFlow(),
+    ...freshHazards(),
+    variant,
     ...freshRoutes(variant),
     level,
-    items: objects(level),
+    items: objects(level, variant),
     s: 0,
     x: 0,
     vx: 0,
@@ -159,6 +165,7 @@ export function step(p, k, dt, emit = () => {}) {
   const prev = p.s;
   p.elapsed += dt;
   p.remaining -= dt;
+  updateFlow(p, dt, emit);
   // The flow accelerates down successive slopes independently of the rider.
   // Secondary surges catch up across open ground. Near the rider the
   // front has a fixed speed, leaving time to recover from one impact.
@@ -188,39 +195,14 @@ export function step(p, k, dt, emit = () => {}) {
   if (active && !p.pressingBoost) emit('boost');
   p.pressingBoost = active;
   p.boost = Math.max(0, Math.min(1, p.boost + dt * (active ? 6 : -4)));
-  p.energy = Math.min(100, Math.max(0, p.energy + (active ? -29 : 1.55) * dt));
+  p.energy = Math.min(100, Math.max(0, p.energy + (active ? (p.flow > 0 ? 0 : -29) : 1.55) * dt));
   if (p.energy <= 0) p.lock = true;
 
   // Speed follows the hill grade. Airborne riders keep their momentum.
   const air = p.hang > 0;
   const slope = (elevation(p.s - 2) - elevation(p.s + 2)) / 4;
-  const grip = air ? 0.26 : 1;
-  p.brake += ((k.brake && !air ? 1 : 0) - p.brake) * (1 - Math.exp(-dt * 10));
-  const steer = k.steer || 0;
-  const edgeSpeed = 10.4 + Math.min(4.9, p.speed * 0.164) - p.brake * 3.1;
-  const requested = steer * edgeSpeed;
-  const reversing = steer * p.vx < 0;
-  const gripRate = (reversing ? 8.2 : steer ? 7.3 : 9.6) + p.brake * 3;
-  p.vx += (requested - p.vx) * (1 - Math.exp(-grip * gripRate * dt));
-  p.lean += (steer * 0.48 + (0.52 * p.vx) / edgeSpeed - p.lean) * (1 - Math.exp(-8.1 * dt));
-  const drag = 0.0175 * p.speed * p.speed;
-  const carving = Math.abs(p.vx) * 0.092 + (reversing ? 2.45 : 0);
-  const drive = 6.9 + 26 * slope + 23 * p.boost;
-  const braking = p.brake * Math.max(0, p.speed - 10) * 3.9;
-  const a = air ? p.boost * 6 - 1.6 : drive - drag - carving - braking;
-  p.speed = Math.max(10, Math.min(49, p.speed + a * dt));
-  const edge = p.rift ? 4.15 : p.level.width / 2 - 0.65;
-  p.x = Math.min(edge, Math.max(-edge, p.x + p.vx * dt));
-  if (Math.abs(p.x) >= edge && p.vx * p.x > 0) {
-    if (Math.abs(p.vx) > 6 && !p.edge) {
-      p.edge = 1;
-      p.shake = Math.max(0.31, p.shake);
-      p.speed = Math.max(11, p.speed - 2.7);
-      emit('edge', null, Math.sign(p.x));
-    }
-    p.vx = -p.vx * 0.22;
-    p.speed = Math.max(10, p.speed - dt * 17);
-  }
+  carve(p, k, dt, slope, emit);
+  if (p.status !== 'ride') return;
   p.s += p.speed * dt;
   p.progress = Math.min(1, p.s / p.level.length);
   if (prev < collapseAt && p.s >= collapseAt) {
@@ -237,6 +219,7 @@ export function step(p, k, dt, emit = () => {}) {
       p.rift = null;
       p.energy = Math.min(100, p.energy + 20);
       emit('mineExit');
+      if (p.cells - p.mineCells >= 10 && p.minePenalty === p.penalty) reward(p, emit);
     }
   } else {
     const r = inside(p.s);
@@ -258,7 +241,7 @@ export function step(p, k, dt, emit = () => {}) {
   const takeoff = (k.jump || wantsTrick) && !air;
   function ramp(o) {
     launch(p, true);
-    p.speed = Math.min(49, p.speed + 4);
+    p.speed = Math.min(49 + 8 * p.flowPower, p.speed + 4);
     p.energy = Math.min(100, p.energy + 12);
     emit('ramp', o);
     o.done = true;
@@ -272,6 +255,7 @@ export function step(p, k, dt, emit = () => {}) {
   function hit(o, loss) {
     o.impact = p.elapsed;
     if (p.hit > 0) return;
+    breakFlow(p, emit);
     p.hit = 1.02;
     p.styleStreak = 0;
     if (p.hang) p.spoiled = true;
@@ -301,7 +285,10 @@ export function step(p, k, dt, emit = () => {}) {
     if (o.kind === 'break') {
       if (!o.warned && d <= 65) {
         o.warned = true;
-        emit('fracture', o);
+        if (d > 0) {
+          p.shake = Math.max(p.shake, 0.51);
+          emit('fracture', o);
+        }
       }
       if (d <= 0 && d >= -o.r && p.x * o.x > 0.5 && p.air < 0.1) {
         hit(o, 4);
@@ -322,6 +309,14 @@ export function step(p, k, dt, emit = () => {}) {
         o.done = true;
       }
       if (d < -o.r && !o.done) {
+        if (p.hang) {
+          p.overLava = true;
+          if (p.air < 1.15) {
+            p.skims++;
+            emit('skim');
+            charge(p, 26, emit);
+          }
+        }
         emit('clear', o);
         o.done = true;
       }
@@ -351,6 +346,7 @@ export function step(p, k, dt, emit = () => {}) {
         p.score += 100;
         p.energy = Math.min(100, p.energy + 7);
         emit('near', o);
+        charge(p, 32, emit);
       }
     } else if (o.kind === 'gate' && d <= 0 && prev < o.s) {
       p.remaining += 3;
@@ -362,10 +358,12 @@ export function step(p, k, dt, emit = () => {}) {
     }
     if (d < -6) o.done = true;
   }
+  updateHazards(p, dt, hit, emit);
   if (touching) land(p, emit);
   finish(p, emit);
 }
 function finish(p, emit) {
+  if (p.status !== 'ride') return;
   if (p.remaining <= 0 || p.wave >= p.s) {
     p.cause = p.wave >= p.s ? 'wave' : 'time';
     p.remaining = Math.max(0, p.remaining);

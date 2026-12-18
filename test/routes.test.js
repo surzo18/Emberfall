@@ -58,7 +58,7 @@ test('a spire only charges once and the landing assist cannot cancel the rough l
   assert.equal(p.penalty, 3);
   assert.equal(p.ringStreak, 0);
   p.s = r.end - 10;
-  p.flightX = 28;
+  p.flightX = 12;
   while (p.gliding && p.status === 'ride') step(p, {}, dt);
   assert.equal(p.penalty, 5);
   assert.equal(p.wings, 0);

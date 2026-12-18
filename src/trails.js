@@ -12,6 +12,8 @@ export function createTrails(scene, camera) {
     [1, 84],
     [2, 54],
     [3, 70],
+    [4, 76],
+    [5, 68],
   ]) {
     for (let i = 0; i < count; ++i) {
       seeds.push((i & 1 ? -1 : 1) * (family + 1), rand(), rand(), rand());
@@ -23,19 +25,27 @@ export function createTrails(scene, camera) {
 
   const flow = new T.Vector4(),
     edge = new T.Vector4(),
+    focus = new T.Vector3(),
     impact = new T.Vector4();
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { flow: { value: flow }, edge: { value: edge }, impact: { value: impact } },
+    uniforms: {
+      flow: { value: flow },
+      edge: { value: edge },
+      impact: { value: impact },
+      focus: { value: focus },
+    },
     vertexShader: `
       attribute vec4 seed;
       uniform vec4 flow;   // distance, speed intensity, boost, aspect
       uniform vec4 edge;   // lateral cut, brake, ground contact, intensity
       uniform vec4 impact; // seconds since landing, seconds since collision, compression, time
+      uniform vec3 focus;  // flow power, skid intensity, loss of balance
       varying vec2 coord;
       varying vec4 pigment;
       varying float mist;
+      varying float glow;
       void main(){
         float side = sign(seed.x);
         float kind = abs(seed.x);
@@ -45,7 +55,36 @@ export function createTrails(scene, camera) {
         vec3 color;
         float opacity;
         mist = 0.;
-        if(kind < 1.5){
+        glow = 0.;
+        if(kind > 5.5){
+          // Sparks travel outwards on a short ballistic arc. The loose
+          // edge throws a longer, hotter spray as the rider loses grip.
+          float force = edge.z * max(focus.y, focus.z);
+          float age = fract(a+flow.x*(.039+.019*c)+impact.w*1.35);
+          float cut = clamp(.7-side*edge.x*.48,.18,1.);
+          float kick = (.58+1.54*b)*(.69+.31*focus.z);
+          float drift = .41+.51*c;
+          center = vec2(side*(.4+.22*b+age*drift),-1.+.08*c+age*(kick-1.48*age));
+          velocity = vec2(side*drift,kick-2.96*age);
+          size = vec2(.021+.054*c*c, .009+.011*a);
+          color = mix(vec3(1.,.28,.032),vec3(1.,.95,.49),b);
+          opacity = cut*force*smoothstep(.01,.15,age)*(1.-smoothstep(.48,.97,age));
+          glow = 1.;
+        }else if(kind > 4.5){
+          // The vanishing point follows the carve. Keep bright cores and
+          // their softer halos together in this single instanced pass.
+          float age = fract(a+flow.x*(.032+.018*c));
+          vec2 vanish = vec2(-.085*edge.x,.075);
+          velocity = vec2(side,2.1*b-1.05) - vanish;
+          float d = .48+.79*age*age;
+          center = vanish + velocity*d;
+          float width = .013+.024*c*c;
+          size = vec2((.1+.34*c)*d,width*d);
+          color = c<.22 ? vec3(1.,.69,.2) : mix(vec3(.055,.91,1.),vec3(.69,1.,.98),a);
+          float pulse = .9+.1*sin(6.28*impact.w-3.*age);
+          opacity = focus.x*pulse*(.29+.48*c)*smoothstep(.03,.52,age)*(1.-smoothstep(.8,1.,age));
+          glow = 1.;
+        }else if(kind < 1.5){
           float age = fract(a + flow.x*(.072+.035*c));
           float d = .51 + .64*age;
           vec2 vanish = vec2(-.085*edge.x,.075);
@@ -101,10 +140,13 @@ export function createTrails(scene, camera) {
       varying vec2 coord;
       varying vec4 pigment;
       varying float mist;
+      varying float glow;
       void main(){
         float f=max(0.,1.-dot(coord,coord));
         float a=mix(f,f*f*f,mist);
-        gl_FragColor=vec4(pigment.rgb,pigment.a*a);
+        float core = glow*(1.-smoothstep(.02,.2,abs(coord.y)));
+        a *= mix(1.,.25+.75*core,glow);
+        gl_FragColor=vec4(mix(pigment.rgb,vec3(1.),.29*core),pigment.a*a);
       }
     `,
   });
@@ -130,9 +172,10 @@ export function createTrails(scene, camera) {
     edge.set(
       p.lean * 0.6 + p.vx * 0.028,
       p.brake ?? 0,
-      1 - T.MathUtils.smoothstep(p.air, 0, 0.32),
+      p.gliding ? 0 : 1 - T.MathUtils.smoothstep(p.air, 0, 0.32),
       p.stable ? 0.22 : 1,
     );
+    focus.set(p.flowPower ?? 0, p.slip ?? 0, p.balance ?? 0);
     impact.set(p.elapsed - (p.touchdown ?? -10), p.elapsed - crash, p.compress ?? 0, t);
   };
 }

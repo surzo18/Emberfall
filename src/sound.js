@@ -119,9 +119,20 @@ export function createSound() {
   // Eight bars in D minor. Short offbeat accents open up as the eruption approaches.
   const roots = [73.42, 73.42, 87.31, 65.41, 58.27, 58.27, 65.41, 55];
   const pattern = [1, 0, 2, 1, 0, 1.5, 1, 2];
-  function beat(at, tick, pressure) {
+  // Interlock the FLOW lead with the existing bass, even if a run enters
+  // focus halfway through a bar. A quieter sixteenth answers across the mix.
+  const lead = [4, 6, 8, 6, 4, 8, 6, 3];
+  function beat(at, tick, pressure, focus, period) {
     const i = tick % 8;
-    const f = roots[(tick >> 3) % roots.length] * pattern[i];
+    const root = roots[(tick >> 3) % roots.length];
+    const f = root * pattern[i];
+    if (focus > 0.04) {
+      const pitch = root * lead[i];
+      const side = i % 2 ? 0.42 : -0.42;
+      note(ride, at, side, 'triangle', pitch * 1.015, pitch, period * 1.85, focus * 0.113, 0.015);
+      note(ride, at + period * 0.5, -side, 'sine', pitch * 1.5, pitch * 1.5, period, focus * 0.053);
+      if (i % 2 === 0) note(ride, at, 0, 'sine', root * 2, root, period * 1.5, focus * 0.15);
+    }
     if (f) note(ride, at, 0, 'triangle', f * 1.04, f, 0.32, i === 0 ? 0.14 : 0.085);
     if (i % 4 === 0 || (i === 3 && pressure > 0.5)) {
       note(ride, at, 0, 'sine', 132, 41, 0.27, 0.26);
@@ -139,6 +150,11 @@ export function createSound() {
     air = 0,
     wings = 0,
     boost = 0,
+    flowPower = 0,
+    adrenaline = 0,
+    slip = 0,
+    balance = 0,
+    gliding = false,
     lean = 0,
     vx = 0,
     brake = 0,
@@ -161,10 +177,12 @@ export function createSound() {
     if (!live) return;
     const heat = clamp(1 - (s - wave) / 40);
     const pressure = Math.max(clamp(progress), clamp(1 - remaining / 20), heat);
+    const focus = clamp(flowPower);
+    const period = 30 / (119 + 21 * pressure + 6 * clamp(adrenaline / 100) + 18 * focus);
     if (nextBeat < t - 0.05) nextBeat = t;
     while (nextBeat < t + 0.145) {
-      beat(nextBeat, step++, pressure);
-      nextBeat += 30 / (119 + 21 * pressure);
+      beat(nextBeat, step++, pressure, focus, period);
+      nextBeat += period;
     }
     if (t < nextMix) return;
     nextMix = t + 1 / 30;
@@ -173,22 +191,22 @@ export function createSound() {
     // underfoot as weight transfers, while airborne wind opens up in stereo.
     const side = Math.max(-1, Math.min(1, vx / 14));
     const edge = clamp(0.65 * Math.abs(lean) + 0.35 * Math.abs(side));
-    const slide = clamp(Math.abs(lean - side) * 0.7 + brake);
-    const lift = clamp(air / 1.7 + wings);
-    const contact = 1 - clamp(air / 0.09 + wings);
+    const slide = clamp(Math.abs(lean - side) * 0.7 + brake + 0.85 * slip);
+    const lift = clamp(Math.max(0, air) / 1.7 + wings);
+    const contact = gliding ? 0 : 1 - clamp(air / 0.09 + wings);
     const load = contact * clamp(compress);
     const chatter = 0.89 + 0.11 * Math.sin(48 * t + 2.5 * Math.sin(21 * t));
     const gust = 0.84 + 0.1 * Math.sin(t * 2.8) + 0.06 * Math.sin(t * 7.3);
     const smooth = (param, value, tau = 0.066) => param?.setTargetAtTime(value, t, tau);
     smooth(rumble.level, 0.48 + pressure * 0.49 + heat * 0.38 + load * 0.31, 0.04);
-    smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift + 0.22 * wings) * gust);
-    smooth(wind.freq, 270 + v * 520 * gust + lift * 310);
+    smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift + 0.22 * wings + 0.18 * focus) * gust);
+    smooth(wind.freq, 270 + v * 520 * gust + lift * 310 + focus * 460);
     smooth(wind.pan, -0.37 - 0.32 * lift);
-    smooth(wash.level, 0.13 * v + 0.14 * clamp(boost) + 0.09 * lift);
-    smooth(wash.freq, 620 + 800 * v + 800 * clamp(boost) + 490 * lift);
+    smooth(wash.level, 0.13 * v + 0.14 * clamp(boost) + 0.09 * lift + 0.09 * focus);
+    smooth(wash.freq, 620 + 800 * v + 800 * clamp(boost) + 490 * lift + 890 * focus);
     smooth(wash.pan, 0.37 + 0.32 * lift);
     smooth(grit.level, contact * (v * (0.065 + edge * 0.21) + slide * 0.15) * chatter, 0.025);
-    smooth(grit.freq, 680 + v * 1550 + edge * 660 + 1140 * slide);
+    smooth(grit.freq, 680 + v * 1550 + edge * 660 + 1140 * slide + 1050 * clamp(balance));
     smooth(grit.pan, side * 0.65);
     smooth(deck.level, (contact * (0.13 * v + 0.31 * edge + 0.46 * slide) + load * 0.58) * chatter, 0.023);
     smooth(deck.freq, 105 + v * 158 + edge * 72 + slide * 110 - load * 45, 0.04);
@@ -197,6 +215,7 @@ export function createSound() {
 
   function play(name, pan = 0, streak = 1) {
     if (!ctx || muted) return;
+    if (!Number.isFinite(pan)) pan = 0;
     const t = ctx.currentTime;
     const tone = (wave, a, b, d, level, wait = 0) => note(effects, t + wait, pan, wave, a, b, d, level);
     const burst = (a, b, d, level, attack) => rush(effects, t, pan, a, b, d, level, attack);
@@ -206,6 +225,48 @@ export function createSound() {
         tone('sine', 2 * f, 2 * f, 0.26, 0.049, i * spacing);
       });
     switch (name) {
+      case 'flow':
+        // A short intake followed by a low hit and a stereo opening sweep.
+        rush(ride, t, 0, 170, 4100, 0.28, 0.56, 0.205);
+        note(ride, t + 0.18, 0, 'sine', 155, 37, 0.63, 0.39);
+        for (const dir of [-1, 1]) {
+          rush(ride, t + 0.18, 0, 3700, 310, 0.96, 0.34, 0.02, dir);
+          note(ride, t + 0.18, dir * 0.65, 'triangle', 146.83, 293.66 + dir * 1.5, 0.7, 0.11, 0.12);
+        }
+        break;
+      case 'flowEnd':
+        rush(ride, t, -0.4, 2200, 160, 0.43, 0.31, 0.032, 0.4);
+        note(ride, t, 0, 'triangle', 293.66, 73.42, 0.48, 0.108);
+        break;
+      case 'rumble':
+        rush(ride, t, pan, 100, 430, 1.6, 0.75, 0.36);
+        for (let i = 0; i < 5; i++) {
+          const at = t + 0.23 * i - 0.015 * i * i;
+          note(ride, at, pan, 'triangle', 98 + 6 * i, 42, 0.33, 0.18);
+          rush(ride, at, pan, 1300, 228, 0.26, 0.28);
+        }
+        break;
+      case 'geyser':
+        rush(ride, t, pan, 720, 6800, 1.15, 0.36, 0.57);
+        rush(ride, t + 0.39, pan, 190, 1850, 1.13, 0.69, 0.075);
+        note(ride, t + 0.39, pan, 'sine', 112, 38, 0.72, 0.26);
+        break;
+      case 'danger':
+        for (const delay of [0, 0.14]) {
+          note(ride, t + delay, pan, 'sine', 126, 48, 0.28, 0.37);
+          note(ride, t + delay, pan, 'triangle', 618, 440, 0.12, 0.104);
+        }
+        break;
+      case 'skim':
+        rush(ride, t, -0.6, 220, 3600, 0.37, 0.47, 0.1, 0.65);
+        note(ride, t + 0.1, pan, 'sine', 330, 880, 0.28, 0.115);
+        break;
+      case 'crash':
+        burst(4900, 83, 1.07, 0.92);
+        tone('sine', 162, 34, 0.73, 0.46);
+        rush(effects, t + 0.09, -0.64, 1240, 126, 0.75, 0.57, 0.026, 0.69);
+        tone('triangle', 176, 46, 0.62, 0.18, 0.16);
+        break;
       case 'spread':
         rush(effects, t, -0.85, 260, 2800, 1.05, 0.63, 0.1, 0.85);
         tone('triangle', 64, 315, 0.65, 0.15);
@@ -281,6 +342,9 @@ export function createSound() {
         burst(280, 3800, 1.23, 0.55, 0.23);
         tone('triangle', 92, 586, 0.75, 0.17);
         tone('sine', 215, 880, 0.6, 0.06, 0.14);
+        break;
+      case 'precision':
+        bells([659, 880, 1108, 1319], 0.07);
         break;
       case 'gate':
         bells([440, 587, 880], 0.096);
