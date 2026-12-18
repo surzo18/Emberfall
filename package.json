@@ -1,1 +1,20 @@
-{"name":"emberfall","version":"0.1.0","private":true,"type":"module","scripts":{"build":"node build.mjs","test":"node --test test/*.test.js"},"dependencies":{"three":"0.183.0"},"devDependencies":{"esbuild":"0.25.12","playwright":"1.58.2"}}
+{
+  "name": "emberfall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.js",
+    "test:browser": "npm run build && node test/browser.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "three": "0.183.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.58.2"
+  }
+}

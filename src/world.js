@@ -1,0 +1,538 @@
+import * as T from 'three';
+import { center, elevation, floor, objects } from './course.js';
+import { paint, random, materials } from './surfaces.js';
+import { rescueCraft } from './rescue.js';
+import { createSky } from './sky.js';
+import { createRider } from './rider.js';
+
+export function world(canvas, level) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    alpha: false,
+  });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(72, 1, 0.045, 1600);
+  scene.add(camera);
+  scene.fog = new T.FogExp2(0x995456, 0.0107);
+  scene.add(new T.HemisphereLight(0xffe6ea, 0xff6035, 1.65));
+  const sun = new T.DirectionalLight(0xffb282, 2.2);
+  sun.position.set(-45, 48, -34);
+  scene.add(sun);
+  const rim = new T.DirectionalLight(0x92beff, 0.85);
+  rim.position.set(1, 1, 1);
+  scene.add(rim);
+  const sky = createSky(scene),
+    rider = createRider(camera);
+  const M = materials(),
+    rand = random(6234),
+    tmp = new T.Object3D();
+  const solid = (color, rest = {}) => new T.MeshStandardMaterial({ color, ...rest });
+  const lit = (color, rest = {}) => new T.MeshBasicMaterial({ color, ...rest });
+  const iron = solid(0x302d38, { metalness: 0.4 }),
+    orange = solid(0xeb4915),
+    white = lit(0xffe5b7),
+    yellow = lit(0xff8225),
+    cyan = lit(0x58fffd);
+  const boxG = new T.BoxGeometry(),
+    plane = new T.PlaneGeometry(),
+    gemG = new T.OctahedronGeometry(1);
+  const gem = solid(0x48fff0, { emissive: 0x00aabd, flatShading: true, metalness: 0.38, roughness: 0.2 });
+  const wire = lit(0xc3fffb, { wireframe: true });
+  const foglight = (color, opacity) =>
+    new T.SpriteMaterial({
+      map: M.glow,
+      color,
+      blending: T.AdditiveBlending,
+      opacity,
+      transparent: true,
+      depthWrite: false,
+    });
+  const hot = foglight(0xff4109, 0.94),
+    blue = foglight(0x19edfa, 0.69),
+    sunlight = foglight(0xff9a32, 0.68);
+  function glow(group, material, x, y, z, w, h = w) {
+    const sprite = new T.Sprite(material);
+    sprite.position.set(x, y, z);
+    sprite.scale.set(w, h, 1);
+    group.add(sprite);
+    return sprite;
+  }
+  const shadow = lit(0x0b0512, { transparent: true, map: M.glow, depthWrite: false, opacity: 0.91 });
+  const rescue = rescueCraft(scene, M.glow);
+  const chunks = [],
+    bindings = [],
+    r = level.width * 0.5;
+  const geo = new T.IcosahedronGeometry(1, 1);
+  const pos = geo.attributes.position;
+  const colors = [];
+  for (let i = 0; i < pos.count; i++) {
+    const v = new T.Vector3().fromBufferAttribute(pos, i);
+    const a = 1 + 0.09 * Math.sin(v.x * 12 + v.y * 2) + 0.09 * Math.cos(v.z * 7 - v.x * 2);
+    v.multiplyScalar(a);
+    v.y = Math.min(0.76, v.y);
+    pos.setXYZ(i, v.x, v.y, v.z);
+    const light = 0.63 + 0.36 * v.y + 0.08 * Math.sin(v.z * 17);
+    colors.push(light, light, light);
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  function patch(group, start, end, n, columns, point, mat) {
+    const verts = [],
+      colors = [],
+      uv = [],
+      tri = [];
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j < columns; j++) {
+        let s = start + ((end - start) * i) / n;
+        let [x, y, tint, u, v] = point(s, j, i);
+        verts.push(center(s) + x, y, -s);
+        colors.push(tint.r, tint.g, tint.b);
+        uv.push(u, v);
+        let k = i * columns + j;
+        if (i && j) tri.push(k - columns - 1, k - columns, k, k - columns - 1, k, k - 1);
+      }
+    let g = new T.BufferGeometry();
+    for (let [key, arr, sz] of [
+      ['position', verts, 3],
+      ['color', colors, 3],
+      ['uv', uv, 2],
+    ])
+      g.setAttribute(key, new T.Float32BufferAttribute(arr, sz));
+    g.setIndex(tri);
+    g.computeVertexNormals();
+    group.add(new T.Mesh(g, mat));
+  }
+  const column = new T.CylinderGeometry(0.87, 1.2, 1, 6, 1, false);
+  column.setAttribute(
+    'color',
+    new T.Float32BufferAttribute(Array(column.attributes.position.count * 3).fill(0.74), 3),
+  );
+  const basalt = [0x3c3945, 0x423e4c, 0x373542, 0x4c434b, 0x373a47, 0x53454b],
+    choose = (a) => a[Math.floor(rand() * a.length)];
+  const banner = paint(256, (g, s) => {
+    g.fillStyle = '#ff5318';
+    g.fillRect(0, 0, s, s);
+    g.fillStyle = '#211c26';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(256, 0);
+    g.lineTo(256, 80);
+    g.lineTo(0, 105);
+    g.fill();
+    g.fillStyle = '#fff4dc';
+    g.fillRect(0, 229, 256, 11);
+    for (let y of [106, 151]) {
+      g.beginPath();
+      g.moveTo(20, y + 38);
+      g.lineTo(128, y);
+      g.lineTo(236, y + 38);
+      g.lineTo(236, y + 57);
+      g.lineTo(128, y + 19);
+      g.lineTo(20, y + 57);
+      g.fill();
+    }
+  });
+  const flag = lit(0xffffff, { map: banner, side: T.DoubleSide });
+  const signMat = (word) =>
+    lit(0xffffff, {
+      map: paint(512, (g, w) => {
+        g.fillStyle = '#15141b';
+        g.fillRect(0, 0, w, w);
+        g.fillStyle = '#ff5a20';
+        g.fillRect(0, 0, w, 25);
+        g.fillRect(0, 487, w, 25);
+        g.textAlign = 'center';
+        g.fillStyle = '#fff4db';
+        g.font = '900 italic 83px Condensed, sans-serif';
+        g.scale(1, 4);
+        g.fillText(word, 256, 94, 474);
+      }),
+    });
+  const panels = [signMat('01  /  +3 s'), signMat('02  /  +3 s'), signMat('03  /  +3 s'), signMat('CIEĽ')];
+  const events = objects(level),
+    len = 80;
+  for (let start = -len; start < level.length + len; start += len) {
+    let group = new T.Group();
+    scene.add(group);
+    chunks.push({ start, group });
+    const end = start + len,
+      batches = new Map();
+    function batch(g, m, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0, tint = 0xffffff) {
+      tmp.position.set(x, y, z);
+      tmp.rotation.set(rx, ry, rz, 'YXZ');
+      tmp.scale.set(w, h, d);
+      tmp.updateMatrix();
+      const key = g.id + ':' + m.id;
+      if (!batches.has(key)) batches.set(key, { g, m, transforms: [] });
+      batches.get(key).transforms.push([tmp.matrix.clone(), tint]);
+    }
+    function block(mat, ...args) {
+      batch(boxG, mat, ...args);
+    }
+    function stone(s, x, w, h, d, y = 0, tint = choose(basalt), tilt = 0) {
+      batch(
+        geo,
+        M.rock,
+        center(s) + x,
+        floor(s, Math.min(11, Math.abs(x))) + y,
+        -s,
+        w,
+        h,
+        d,
+        rand() * 0.28,
+        rand() * 3,
+        tilt,
+        tint,
+      );
+    }
+    function shade(x, y, s, w, d) {
+      batch(plane, shadow, x, y + 0.055, -s, w, d, 1, -Math.PI / 2 - 0.24, 0, 0);
+    }
+    patch(
+      group,
+      start,
+      end,
+      64,
+      33,
+      (s, j) => {
+        const x = (j / 16 - 1) * r,
+          a = Math.abs(x) / r;
+        const tint = new T.Color(0x625e70).multiplyScalar((0.89 + 0.14 * rand()) * (1 - 0.63 * a ** 3));
+        tint.r += a ** 8 * 0.54;
+        tint.g += a ** 8 * 0.038;
+        return [x, floor(s, x), tint, x / 8, s / 9];
+      },
+      M.road,
+    );
+    for (let side of [-1, 1]) {
+      patch(
+        group,
+        start,
+        end,
+        48,
+        5,
+        (s, j) => {
+          const x = side * (r - 0.04 + j * 1.25 + (j ? 0.4 * Math.sin(s * 1.7) : 0));
+          return [x, floor(s, r * side) - 0.08 + j * 0.025, new T.Color(), x, s];
+        },
+        M.lava,
+      );
+      // Cooling columns enclose the canyon, then give way to a lava cascade field.
+      if (start >= 560 && start < 1150) {
+        for (let i = 0; i < 40; i++) {
+          const s = start + i * 2,
+            x = side * (13.8 + Math.sin(s * 0.081) * 1.3 + rand() * 2.2);
+          const height = 11 + 4 * Math.sin(s * 0.074 + side * 2) + 7 * rand();
+          batch(
+            column,
+            M.rock,
+            center(s) + x,
+            elevation(s) + height * 0.43,
+            -s,
+            1.65,
+            height,
+            2,
+            0.07,
+            rand(),
+            side * 0.044,
+            choose(basalt),
+          );
+          batch(
+            column,
+            M.rock,
+            center(s) + x * 0.87,
+            elevation(s) + height * 0.14,
+            -s,
+            1.02,
+            height * 0.38,
+            1.32,
+            0.05,
+            rand(),
+            -side * 0.052,
+            choose(basalt),
+          );
+        }
+      }
+      if ((start >= 1120 && start < 1770) || start === 320) {
+        for (const s of [start + 18, start + 56]) {
+          const h = 7 + rand() * 7,
+            x = side * 12.7;
+          const y = elevation(s);
+          block(M.lava, center(s) + x, y + h * 0.47, -s, 1.4, h, 4.2, 0, 0.19, -side * 0.19);
+          for (let i = 0; i < 3; i++)
+            glow(group, hot, center(s) + x - side * 1.2, y + h * (0.12 + i * 0.32), -s, 7, 9);
+          for (const offs of [-3.65, 3.65])
+            stone(s + offs, x + side * 1.64, 2.57, h * 1.32, 2.3, -1, 0x423e4c);
+        }
+      }
+      if (start >= 1760 && start < level.length) {
+        const s = start + 29,
+          x = side * 12,
+          y = elevation(s);
+        for (const off of [-1, 1]) block(iron, center(s) + x + off * 1.2, y + 5, -s, 0.29, 14, 0.32);
+        for (let i = 0; i < 5; i++) {
+          block(orange, center(s) + x, y + 1.3 + i * 2.2, -s, 0.19, 3.3, 0.24, 0, 0, i % 2 ? 0.83 : -0.83);
+          block(iron, center(s) + x, y + 2.42 + i * 2.2, -s, 2.7, 0.21, 0.23);
+        }
+        block(iron, center(s) + x, y + 12.1, -s, 3.8, 1.5, 0.87);
+        for (let i = -1; i <= 1; i++)
+          block(white, center(s) + x + i * 1.14, y + 12.1, -s + 0.5, 0.98, 1.15, 0.22);
+        glow(group, sunlight, center(s) + x, y + 12, -s + 0.65, 9, 7);
+      }
+      for (let i = 0; i < 49; i++) {
+        const s = start + rand() * len,
+          far = i % 3 === 0;
+        const x = side * (far ? 19 + rand() * 17 : 12.9 + rand() * 5.4);
+        let w = far ? 4 + rand() * 6 : 1.6 + rand() * 3.1;
+        const open = (1 + Math.sin(0.031 * s + side * 0.9)) * 0.5;
+        let h = far ? 4 + rand() * (7 + 18 * open) : 1 + rand() * (4 + open * 6);
+        if (s < 125 && side > 0) h *= 0.44;
+        stone(
+          s,
+          x,
+          Math.min(w, Math.abs(x) - 10.1),
+          h,
+          2.5 + rand() * 4,
+          -0.9,
+          choose(basalt),
+          side * (rand() - 0.3) * 0.25,
+        );
+      }
+      for (let i = 0; i < 130; i++) {
+        let s = start + rand() * len,
+          x = side * (r - 0.7 + rand() * 2.9);
+        const w = rand() ** 3 * 0.62 + 0.07;
+        stone(s, x, w, w * (0.5 + rand()), w * 1.3, -0.05, rand() < 0.25 ? 0xac4221 : choose(basalt));
+      }
+      for (let i = 0; i < 92; i++) {
+        const w = 0.026 + 0.18 * rand() ** 3;
+        stone(start + rand() * len, side * (3.3 + rand() * 6), w, 0.62 * w, w * 1.2, -0.01);
+      }
+      for (let s = start + 4; s < end; s += 8) {
+        let x = side * (r + 1.23);
+        glow(group, hot, center(s) + x, elevation(s) + 0.8, -s, 10, 4);
+      }
+      for (let s = start + 10; s < end; s += 20) {
+        let off = side * (r + 0.05),
+          x = center(s) + off,
+          y = floor(s, off);
+        const tall = (s - 10) % 40 === 0;
+        block(iron, x, y + 0.3, -s, 0.4, 1.6, 0.4);
+        block(yellow, x, y + 0.99, -s, 0.44, 0.17, 0.44);
+        block(iron, x, y + 1.6, -s, 0.11, tall ? 4.7 : 1.9, 0.11);
+        block(white, x, y + (tall ? 3.96 : 2.55), -s, 0.13, 0.22, 0.13);
+        if (tall)
+          batch(plane, flag, x + side * 0.53, y + 2.6, -s, 1.02, 2.5, 1, 0, -side * 0.27, -side * 0.04);
+        glow(group, sunlight, x, y + 1, -s + 0.26, 1.8);
+      }
+    }
+    // Slope markers and trails of broken volcanic crust.
+    for (let s = start; s < end; s += 5)
+      for (let side of [-1, 1]) {
+        const x = (r - 1.42) * side;
+        const yaw = -Math.atan((center(s + 1) - center(s - 1)) * 0.5);
+        block(orange, center(s) + x, floor(s, x) + 0.04, -s, 0.12, 0.038, 1.88, -0.23, yaw);
+      }
+    for (const o of events.filter((o) => o.s >= start && o.s < end)) {
+      const { s, x, r: radius, kind } = o,
+        X = center(s) + x,
+        Y = floor(s, x),
+        z = -s;
+      const relative = (m, dx, dy, dz, ...v) => block(m, X + dx, Y + dy, z + dz, ...v);
+      if (kind === 'rock') {
+        shade(X, Y, s, 6 * radius, 4 * radius);
+        const c = new T.Mesh(geo, M.rock.clone());
+        c.material.color.setHex(0x51474c);
+        c.rotation.set(rand() * 0.18, rand() * 3, 0.12);
+        c.scale.set(radius, radius * 1.68, radius * 0.91);
+        c.position.set(X, Y - 0.38, z);
+        group.add(c);
+        bindings.push({ o, c, y: c.position.y });
+        for (let i = 0; i < 8; i++) {
+          let a = rand() * 6.28,
+            off = radius * (0.75 + rand() * 0.41),
+            w = radius * (0.18 + rand() * 0.26);
+          stone(s + off * Math.cos(a), x + off * Math.sin(a), w, w * 1.08, w);
+        }
+        for (let side of [-1, 1]) {
+          relative(yellow, side * 0.54, 0.92, radius + 0.5, 0.98, 0.14, 0.12, 0, 0, side * 0.45);
+          relative(yellow, side * 0.54, 1.33, radius + 0.5, 0.98, 0.14, 0.12, 0, 0, -side * 0.45);
+        }
+      } else if (kind === 'cell') {
+        const c = new T.Group();
+        group.add(c);
+        c.position.set(X, Y + 1.38, z);
+        for (let [g, m, w, h] of [
+          [gemG, gem, 0.38, 0.78],
+          [gemG, wire, 0.43, 0.84],
+        ]) {
+          const a = new T.Mesh(g, m);
+          a.scale.set(w, h, w);
+          c.add(a);
+        }
+        glow(c, blue, 0, 0, 0, 3.8, 4.2);
+        glow(group, blue, X, Y + 0.16, z, 2.4, 0.51);
+        bindings.push({ o, c, y: c.position.y });
+      } else if (kind === 'river') {
+        patch(
+          group,
+          s,
+          s + radius,
+          10,
+          21,
+          (a, j) => {
+            let x = (j / 10 - 1) * r;
+            return [x, floor(a, x) + 0.092, new T.Color(), x, a];
+          },
+          M.lava,
+        );
+        for (let j = -9; j <= 9; j += 3) glow(group, hot, center(s) + j, floor(s, j) + 0.43, z - 1, 8, 2.8);
+        for (let side of [-1, 1]) {
+          relative(iron, side * 8.9, 1.6, 0, 0.4, 3.3, 0.46);
+          for (let k = 0; k < 4; k++)
+            relative(k % 2 ? white : yellow, side * 8.9, 1.05 + k * 0.6, 0.03, 0.43, 0.3, 0.49);
+        }
+      } else if (kind === 'ramp') {
+        const a = 5.8;
+        relative(iron, 0, 0.71, 2.7, a, 0.31, 5.6, 0.035, 0, 0);
+        for (let side of [-1, 1]) {
+          relative(cyan, side * 2.7, 0.89, 2.7, 0.13, 0.08, 5.6, 0.035);
+          for (let j = 0; j < 3; j++)
+            relative(yellow, side * 0.75, 1, 1 + j * 1.55, 1.95, 0.088, 0.29, 0, -side * 0.6);
+        }
+      } else if (kind === 'bomb') {
+        let ring = new T.Mesh(
+          new T.RingGeometry(radius - 0.18, radius, 44),
+          lit(0xff3814, { side: T.DoubleSide }),
+        );
+        ring.position.set(X, Y + 0.21, z);
+        ring.rotation.x = -Math.PI / 2 - 0.23;
+        group.add(ring);
+        let c = new T.Group();
+        group.add(c);
+        c.position.set(X, Y + 80, z);
+        const b = new T.Mesh(geo, M.lava);
+        b.scale.setScalar(1.87);
+        c.add(b);
+        glow(c, hot, 0, 1.9, 0, 8, 10);
+        glow(group, hot, X, Y + 0.3, z, 7, 2.4);
+        bindings.push({ o, c, y: Y, ring });
+      } else if (kind === 'gate' || kind === 'end') {
+        const light = kind === 'end' ? yellow : cyan;
+        for (let side of [-1, 1]) {
+          const dx = side * 9.73;
+          relative(iron, dx, 4, 0, 1.2, 9, 1.55);
+          relative(orange, dx, 1.8, 0, 1.45, 3.6, 1.85);
+          relative(light, dx, 4.25, 0.84, 0.29, 8, 0.13);
+          relative(iron, side * 7.7, 7.6, 0, 0.77, 5.76, 0.86, 0, 0, -side * 0.78);
+          glow(group, kind === 'end' ? hot : blue, X + dx, Y + 6, z + 0.85, 6);
+        }
+        relative(iron, 0, 9.17, 0, 20.7, 1.38, 1.22);
+        relative(light, 0, 8.48, 0.68, 19.5, 0.18, 0.12);
+        batch(plane, panels[kind === 'end' ? 3 : level.gates.indexOf(s)], X, Y + 9.34, z + 0.87, 8.2, 2.1, 1);
+      }
+    }
+    for (const { g, m, transforms } of batches.values()) {
+      const mesh = new T.InstancedMesh(g, m, transforms.length);
+      transforms.forEach(([mt, color], i) => {
+        mesh.setMatrixAt(i, mt);
+        if (m === M.rock) mesh.setColorAt(i, new T.Color(color));
+      });
+      group.add(mesh);
+    }
+  }
+  const count = 630,
+    positions = new Float32Array(count * 3),
+    emberColors = new Float32Array(count * 3),
+    dust = new T.BufferGeometry();
+  for (let i = 0; i < count; i++) {
+    const c = new T.Color(i % 5 === 0 ? 0xffbe66 : i % 3 === 0 ? 0xff4b0d : 0x504551);
+    emberColors.set([c.r, c.g, c.b], i * 3);
+  }
+  dust.setAttribute('position', new T.BufferAttribute(positions, 3));
+  dust.setAttribute('color', new T.BufferAttribute(emberColors, 3));
+  const embers = new T.Points(
+    dust,
+    new T.PointsMaterial({
+      vertexColors: true,
+      size: 0.167,
+      map: M.glow,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    }),
+  );
+  embers.frustumCulled = false;
+  scene.add(embers);
+  function resize() {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio, 1.55, Math.sqrt(2950000 / (innerWidth * innerHeight))),
+    );
+    renderer.setSize(innerWidth, innerHeight, false);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  function render(t, p, look) {
+    const { s, x, air, speed, lean, shake, boost, hit, progress } = p;
+    const intro = p.status === 'ready';
+    const base = level.length + 26;
+    rescue(t, center(base), elevation(base) + 12, -base);
+    const X = center(s) + x,
+      Y = floor(s, x) + 1.85 + air;
+    const yaw = -Math.atan((center(s + 24) - center(s)) / 24);
+    const tilt = Math.atan((elevation(s + 22) - elevation(s)) / 22);
+    const motion = shake * 0.052;
+    const finalAsh = p.status === 'ready' ? 0 : Math.max(0, 1 - p.remaining / 18);
+    scene.fog.density = 0.0107 + finalAsh * 0.005;
+    camera.position.set(
+      X + motion * Math.sin(t * 84),
+      Y + Math.sin(t * 3) * 0.035 + motion * Math.sin(t * 68) + 0.019 * Math.sin(s * 0.82),
+      -s,
+    );
+    camera.rotation.set(
+      (intro ? -0.197 : tilt - 0.049) - air * 0.044 + look.y + motion * Math.sin(95 * t) * 0.28,
+      yaw + (intro ? 0.07 * Math.sin(t * 0.12) : -0.128 * lean) + look.x,
+      -0.094 * lean + motion * Math.cos(36 * t),
+      'YXZ',
+    );
+    camera.fov = (intro ? 68 : 72) + 8 * boost + Math.min(4, air) + Math.max(0, 1.2 - camera.aspect) * 12;
+    camera.updateProjectionMatrix();
+    sky(t, camera, progress);
+    rider(t, { lean, speed, air, boost, hit, aspect: camera.aspect, fov: camera.fov });
+    M.lava.uniforms.clock.value = t;
+    for (const { start, group } of chunks) group.visible = start + len > s - 21 && start < s + 222;
+    for (const { o, c, y, ring } of bindings) {
+      const d = o.s - s;
+      if (d < -24 || d > 230) continue;
+      if (o.kind === 'rock') {
+        // Sink the struck boulder quickly so the rider never gets trapped inside it.
+        const impact = p.items[o.sorted].impact;
+        c.position.y = impact === undefined ? y : y - 11 * Math.min(1, (p.elapsed - impact) * 10);
+        c.visible = d >= -o.r;
+      } else if (!ring) {
+        c.visible = !p.items[o.sorted].done;
+        c.rotation.y = t * 1.9 + o.s;
+        c.position.y = y + 0.114 * Math.sin(t * 3.5 + o.s * 0.14);
+      } else {
+        c.visible = d >= -3 && !p.items[o.sorted].done;
+        c.position.y = y + 1.25 + Math.min(180, Math.max(0, d - 9) ** 1.72 * 0.039);
+        c.rotation.set(t * 1.4, t * 2, 0);
+        ring.material.color.setHex(Math.sin(t * 15) > 0 ? 0xff3611 : 0xffae33);
+      }
+    }
+    for (let i = 0; i < count; i++) {
+      const j = i * 3;
+      positions[j] = X + (((i * 3.73) % 37) - 18.5) + Math.sin(i * 37.31 + t * 0.87) * 3;
+      positions[j + 1] = Y + ((i * 17.61 + t * (i % 3 === 0 ? 1.5 : 0.44)) % 21) - 8;
+      positions[j + 2] = -s - 56 + ((s + i * 137.56 + t * 2.7) % 57);
+    }
+    dust.attributes.position.needsUpdate = true;
+    renderer.render(scene, camera);
+  }
+  events.forEach((o, i) => (o.sorted = i));
+  return { render, renderer };
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Emberfall — Kaldera</title>
+<style>/*STYLES*/</style>
+</head>
+<body data-mode="loading">
+<canvas id="view" aria-label="Pohľad z dosky na úbočie sopky"></canvas>
+<div id="shade"></div><div id="impact"></div><div id="rush"></div>
+<div id="load">NAČÍTAVAM KALDERU…</div>
+<svg style="position:absolute;width:0;height:0"><defs>
+<symbol id="mount" viewBox="0 0 64 44"><path fill="currentColor" d="M1 41 24 6h10L11 41zm16 0L42 2l21 39H51l-9-17-4 6 6 11H32l-1-3-2 3z"/></symbol>
+<symbol id="arrows" viewBox="0 0 24 24"><path d="M2 4l8 8-8 8M12 4l8 8-8 8" stroke="currentColor" stroke-width="3.3" fill="none"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="M15 8q4 4 0 8M18 5q7 7 0 14" stroke="currentColor" fill="none" stroke-width="1.8"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+</defs></svg>
+<header>
+ <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD</div>
+ <div id="tools">
+ <button class="icon" id="sound" title="Zvuk (M)" aria-label="Vypnúť zvuk"><svg><use href="#speaker"/></svg></button>
+ <button class="icon" id="fullscreen" title="Celá obrazovka (F)" aria-label="Celá obrazovka"><svg><use href="#expand"/></svg></button>
+ <button class="icon" id="pause" title="Pauza (Esc)" aria-label="Pozastaviť"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
+ </div>
+</header>
+<main id="menu">
+ <div class="eyebrow"><i></i><span id="level">TRAŤ 01 &nbsp; / &nbsp; KALDERA</span></div>
+ <h1 id="title">EMBER<em>FALL</em></h1>
+ <div id="desc">Zíď <strong>2,36 km</strong> za <strong>86 sekúnd</strong> a unikni<br>pred vlnou žeravého popola.</div>
+ <div id="record"></div>
+ <div class="row"><button id="start" class="cta"><svg><use href="#arrows"/></svg><span>Spustiť zjazd</span></button>
+ <button id="help" class="alt">Ako hrať</button><button id="retry" class="alt">Odznova</button></div>
+</main>
+<div id="keys"><div><kbd>A</kbd><kbd>D</kbd> Smer</div><div><kbd>Space</kbd> Skok</div><div><kbd>Shift</kbd> Turbo</div><div><kbd>S</kbd> Brzda</div></div>
+<div id="hud">
+ <div id="route"><div id="stage"></div><div id="distance"></div><div id="line"><div id="fill"></div></div></div>
+ <div id="timer"><span id="clock"></span><small>ZOSTÁVA</small></div>
+ <div id="warning"></div><div id="feedback"></div>
+ <div id="dash"><div class="speed"><b id="speed"></b><small>KM/H</small></div>
+ <div class="fuel"><div class="fuelbar"><div id="charge"></div></div><div class="legend"><span>ϟ &nbsp;TURBO</span><span id="count"></span></div></div></div>
+</div>
+<div id="touch"><div><button data-key="ArrowLeft">‹</button><button data-key="ArrowRight">›</button></div><div><button data-key="ShiftLeft">ϟ</button><button data-key="Space">↑</button></div></div>
+<dialog id="guide">
+ <button class="icon" id="close" aria-label="Zavrieť">×</button>
+ <div class="eyebrow"><i></i>KALDERA &nbsp; / &nbsp; 01</div>
+ <h2>Ako hrať</h2>
+ <p>Doska sa rozbehne sama. Na štarte máš 86 sekúnd. Prejdi cieľovou bránou skôr, než čas vyprší.</p>
+ <dl>
+ <dt>A / D &nbsp; alebo &nbsp; ← / →</dt><dd>Zatoč. Myšou sa môžeš mierne rozhliadnuť pri držaní ľavého tlačidla.</dd>
+ <dt>Medzerník</dt><dd>Preskoč lávu, keď sa zobrazí <strong>SKOČ!</strong> Oranžový kruh označuje dopad balvana. Na rampách vyskočíš automaticky.</dd>
+ <dt>Shift / S</dt><dd>Podrž Shift pre turbo, S na brzdenie. Modré kryštály dobíjajú energiu. Dlhé brzdenie skráti doskok.</dd>
+ <dt>Esc / R</dt><dd>Pauza alebo nový zjazd. Na dotykovej obrazovke použi šípky a blesk.</dd>
+ </dl>
+ <p>Za každú bránu získaš 3 s a za každých 6 kryštálov bez nárazu 1 s. Skaly a padajúce balvany ťa stoja 3 s, láva 4 s.</p>
+ <button class="cta" id="ok">Rozumiem</button>
+</dialog>
+<script>/*SCRIPT*/</script>
+</body></html>
