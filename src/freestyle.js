@@ -33,6 +33,7 @@ export function freshStyle() {
     comboBest: 0,
     styleStreak: 0,
     touchdown: -10,
+    stuntEnd: -10,
     compress: 0,
     tuck: 0,
     bail: 0,
@@ -56,7 +57,7 @@ export function fly(p, k, dt, emit) {
   if (!p.hang) return false;
   if (k.trick && Object.hasOwn(moves, k.trick) && !p.spoiled) {
     if (!p.trick) begin(p, k.trick, emit);
-    else if (p.spinTime > moves[p.trick].duration * 0.4 && !p.next) p.next = k.trick;
+    else if (!p.next && (p.hang > 1 || p.spinTime > moves[p.trick].duration * 0.4)) p.next = k.trick;
   }
   if (k.jump && p.flight > 0.09 && p.brace === null) p.brace = p.airLeft <= perfectWindow;
   const delta = Math.min(p.airLeft, dt);
@@ -85,6 +86,7 @@ export function fly(p, k, dt, emit) {
 }
 export function land(p, emit) {
   p.touchdown = p.elapsed;
+  if (p.combo.length || p.trick) p.stuntEnd = p.elapsed;
   const failed = p.trick !== null || p.spoiled;
   const perfect = p.brace === true && !failed;
   p.shake = Math.max(p.shake, failed ? 0.76 : perfect ? 0.12 : 0.35);
@@ -122,4 +124,20 @@ export function suspension(p, dt, glance) {
   p.glance += ((glance ? 1 : 0) - p.glance) * (1 - Math.exp(-dt * 9));
   p.bail = Math.max(0, p.bail - dt * 1.65);
   p.edge = Math.max(0, p.edge - dt * 2.7);
+}
+
+// Keep the simulation, countdown and pursuit on a single clock during slow motion.
+export function timeScale(p) {
+  return p.trick && !p.spoiled && !p.stable ? 0.56 : 1;
+}
+export function showAthlete(p) {
+  return p.cameraMode === 'show' && (p.trick !== null || p.combo.length > 0 || p.elapsed - p.stuntEnd < 0.13);
+}
+export function rotation(p) {
+  const move = moves[p.trick];
+  if (!move) return { spin: 0, flip: 0 };
+  const u = Math.min(1, p.spinTime / move.duration);
+  // Preserve angular speed in mid-air. Ease takeoff and spotting the landing.
+  const phase = 2 * Math.PI * (u - 0.065 * Math.sin(2 * Math.PI * u));
+  return { spin: phase * move.yaw, flip: phase * move.pitch };
 }

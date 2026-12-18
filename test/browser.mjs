@@ -100,7 +100,7 @@ try {
   let inputs = [],
     res,
     initial = true;
-  let marks = [247, 551, 680, 1190, 1350, 1755, 1904, 2303, 2355, 2500];
+  let marks = [167, 193, 214, 247, 551, 613, 640, 680, 1190, 1350, 1755, 1904, 2303, 2355, 2500];
   for (let i = 0; i < 1150 && player.status === 'ride'; i++) {
     const risk = player.items.find(
       (o) => !o.done && o.s >= player.s - 3 && ['rock', 'bomb'].includes(o.kind),
@@ -130,6 +130,10 @@ try {
   console.log('simulation', player.status, player.elapsed, player.penalty);
   if (res[0] === 'ride') res = await p.evaluate(() => window.runFrames(Array(12).fill({ steer: 0 }), false));
   assert.equal(res[0], 'win');
+  assert.equal(await p.locator('#goals span').count(), 3);
+  assert.ok((await p.locator('#goals .earned').count()) >= 1);
+  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-03-caldera-medals')));
+  assert.ok(stored > 0);
   res = await p.evaluate(() => window.runFrames([], true));
   for (let i = 0; i < 60 && res[0] === 'ride'; i++)
     res = await p.evaluate(() => window.runFrames(Array(12).fill({ steer: 0 }), false));

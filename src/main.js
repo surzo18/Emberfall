@@ -1,7 +1,9 @@
-import { moves, perfectWindow } from './freestyle.js';
+import { action, controls } from './controls.js';
+import { moves, perfectWindow, timeScale, showAthlete } from './freestyle.js';
 import { caldera, fresh, step } from './course.js';
 import { world } from './world.js';
 import { createSound } from './sound.js';
+const touch = matchMedia('(pointer:coarse)').matches;
 const $ = (id) => document.getElementById(id);
 const show = (id, t) => {
   const el = $(id);
@@ -21,36 +23,86 @@ let p = fresh(),
   best = 0,
   styleBest = 0,
   trick = null,
-  stable = true;
-const tricks = { KeyQ: 'left', KeyE: 'right', KeyX: 'back', KeyC: 'front' };
+  cameraMode = 'show',
+  classic = false,
+  medals = 0;
+const cameras = { show: 'Triková kamera', eyes: 'Z očí', steady: 'Stabilná' };
+const goals = [
+  ['2 triky v skoku', (p) => p.comboBest >= 2],
+  ['3 presné dopady', (p) => p.perfects >= 3],
+  ['Čas pod 1:15', (p) => p.elapsed < 75],
+];
 const points = (n) => n.toLocaleString('sk-SK');
-const records = 'emberfall-02-' + caldera.id;
+const records = 'emberfall-03-' + caldera.id;
 try {
   best = Number(localStorage.getItem(records)) || 0;
   styleBest = Number(localStorage.getItem(records + '-style')) || 0;
-  stable = localStorage.getItem('ef-stable') !== 'false';
+  const saved = localStorage.getItem('ef-camera-03');
+  if (Object.hasOwn(cameras, saved)) cameraMode = saved;
+  classic = localStorage.getItem('ef-classic') === 'true';
+  medals = Number(localStorage.getItem(records + '-medals')) || 0;
 } catch {}
 const format = (t) =>
   Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '.' + (Math.floor(t * 10) % 10);
 const bestText = () =>
   best ? 'Najlepší čas  ' + format(best) + '   ·   Štýl  ' + points(styleBest) + ' b.' : '';
 function applyMode() {
-  p.stable = stable;
-  $('mode').setAttribute('aria-pressed', String(stable));
-  $('mode').querySelector('span').textContent = stable ? 'Stabilná' : 'Plná rotácia';
+  p.stable = cameraMode === 'steady';
+  p.cameraMode = cameraMode;
+  $('mode').setAttribute('aria-label', 'Kamera pri trikoch · ' + cameras[cameraMode]);
+  $('mode').dataset.camera = cameraMode;
+  $('mode').querySelector('span').textContent = cameras[cameraMode];
 }
 applyMode();
 $('mode').onclick = () => {
-  if (!p.trick || p.status === 'win' || p.status === 'lose') {
-    stable = !stable;
-    applyMode();
-    try {
-      localStorage.setItem('ef-stable', String(stable));
-    } catch {}
-    if (p.status === 'ride') toast(stable ? 'Stabilná kamera' : 'Plná rotácia', 1);
-  }
+  const options = Object.keys(cameras);
+  cameraMode = options[(options.indexOf(cameraMode) + 1) % options.length];
+  applyMode();
+  try {
+    localStorage.setItem('ef-camera-03', cameraMode);
+  } catch {}
+  if (p.status === 'ride') toast(cameras[cameraMode], 1);
   $('mode').blur();
 };
+function setControls() {
+  document.body.dataset.layout = classic ? 'classic' : 'split';
+  $('classic').checked = classic;
+  show('steerGuide', classic ? 'A / D alebo ← / →' : 'A / D');
+  show('trickGuide', classic ? 'Q E · X C' : '← → · ↓ ↑');
+  show(
+    'trickText',
+    classic
+      ? 'Q a E robia otočky. X je salto vzad, C vpred.'
+      : 'Šípky do strán robia otočky. Šípka nadol je salto vzad, nahor vpred.',
+  );
+}
+setControls();
+$('classic').onchange = () => {
+  classic = $('classic').checked;
+  setControls();
+  try {
+    localStorage.setItem('ef-classic', String(classic));
+  } catch {}
+};
+function showGoals(success) {
+  const before = medals;
+  const list = goals.map(([label, completed], i) => {
+    const bit = 1 << i;
+    const earned = success && completed(p);
+    if (earned) medals |= bit;
+    const el = document.createElement('span');
+    el.classList.toggle('earned', !!(medals & bit));
+    el.classList.toggle('new', earned && !(before & bit));
+    el.textContent = label;
+    return el;
+  });
+  $('goals').replaceChildren(...list);
+  if (before !== medals) {
+    try {
+      localStorage.setItem(records + '-medals', String(medals));
+    } catch {}
+  }
+}
 for (let s of caldera.gates) {
   let i = document.createElement('i');
   i.style.left = (100 * s) / caldera.length + '%';
@@ -66,6 +118,7 @@ function change(status) {
   p.status = document.body.dataset.mode = status;
   if (status === 'ride') return;
   release();
+  showGoals(status === 'win');
   sound.update({ active: false });
   if (status === 'ready') {
     show('record', bestText());
@@ -103,9 +156,11 @@ function change(status) {
       ? 'TRAŤ 01  /  ' + caldera.sections[p.section].toUpperCase()
       : success
         ? 'KALDERA   /   CIEĽ'
-        : 'KALDERA   /   ČAS VYPRŠAL',
+        : p.cause === 'wave'
+          ? 'KALDERA   /   DOBEHLA ŤA LÁVA'
+          : 'KALDERA   /   ČAS VYPRŠAL',
   );
-  show('title', pause ? 'Pauza' : success ? 'Unikol si!' : 'Zasypaný');
+  show('title', pause ? 'Pauza' : success ? 'Unikol si!' : p.cause === 'wave' ? 'V láve!' : 'Nestihol si!');
   show(
     'desc',
     (success ? 'Čas ' + format(p.elapsed) : Math.floor(p.s) + ' m z ' + caldera.length + ' m') +
@@ -173,14 +228,17 @@ $('fullscreen').onclick = async () => {
   $('fullscreen').blur();
 };
 function press(code) {
-  if (code === 'Space' && !held.has(code)) jump = true;
-  if (tricks[code] && !held.has(code)) trick = tricks[code];
+  if (held.has(code)) return;
+  const input = action(code, classic);
+  if (input === 'jump') jump = true;
+  else if (input) trick = input;
   held.add(code);
 }
 addEventListener('keydown', (e) => {
   if ($('guide').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const code = e.code;
-  if (code === 'Enter' && document.activeElement?.tagName === 'BUTTON') return;
+  if (code === 'Enter' && document.activeElement?.tagName === 'BUTTON' && p.status !== 'ride') return;
+  if (code === 'Enter' && p.status === 'ride') e.preventDefault();
   if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) e.preventDefault();
   if (e.repeat) return;
   if (code === 'Escape' || code === 'KeyP') pause();
@@ -228,13 +286,15 @@ function toast(text, sec = 1.1, tint = '#94fffc') {
 }
 function emit(name, o, value) {
   const pan =
-    name === 'near'
-      ? Math.sign(o.x - p.x)
-      : o
-        ? (o.x - p.x) / 12
-        : name === 'spin' || name === 'edge'
-          ? value
-          : 0;
+    name === 'fracture'
+      ? o.x * 0.7
+      : name === 'near'
+        ? Math.sign(o.x - p.x)
+        : o
+          ? (o.x - p.x) / 12
+          : name === 'spin' || name === 'edge'
+            ? value
+            : 0;
   sound.play(name, pan);
   if (name === 'trick' || name === 'perfect')
     toast(
@@ -246,14 +306,25 @@ function emit(name, o, value) {
     );
   if (name === 'bail') toast('Nedokončený trik', 1.05, '#ff9878');
   if (name === 'near') toast('Tesne!   +100 b.', 0.72);
-  if (name === 'hit') toast((o.kind === 'river' ? 'Láva' : 'Náraz') + '  −' + value + ' s', 1.14, '#ff9b72');
+  if (name === 'hit')
+    toast(
+      (o.kind === 'river' ? 'Láva' : o.kind === 'break' ? 'Prepad' : 'Náraz') + '  −' + value + ' s',
+      1.14,
+      '#ff9b72',
+    );
   if (name === 'crystal' && flash < 0.32) toast('+13 ϟ', 0.42);
   if (name === 'chain') toast('6 v rade   +1 s');
   if (name === 'ramp') flash = 0;
+  if (name === 'safe' && flash <= 0)
+    toast('Prepad za tebou   ' + p.ruptures + ' / ' + caldera.breaks.length, 0.8);
   if (name === 'gate') toast('Brána 0' + p.section + '   +3 s', 1.5);
   if (name === 'win' || name === 'lose') change(name);
 }
 function hud(dt) {
+  const lead = Math.max(0, Math.ceil(p.s - p.wave));
+  show('gap', lead + ' m');
+  $('chase').classList.toggle('danger', lead < 30);
+  $('hud').classList.toggle('external', showAthlete(p));
   show('points', points(p.score));
   const streak = Math.min(p.styleStreak, 3);
   show('mult', streak ? '×' + (1 + streak * 0.25).toLocaleString('sk-SK') : '');
@@ -261,12 +332,12 @@ function hud(dt) {
   if (p.hang && !p.spoiled) {
     const names = p.combo.map((key) => moves[key].label);
     if (p.trick) names.push(moves[p.trick].label);
+    if (p.next) names.push(moves[p.next].label);
     show('trickname', names.join(' + ') || (p.hang > 1 ? 'Rampa' : 'Skok'));
     $('zone').style.width = (100 * perfectWindow) / p.hang + '%';
     $('cursor').style.left = (100 * p.flight) / p.hang + '%';
     const ready = p.airLeft <= perfectWindow;
-    const touch = matchMedia('(pointer:coarse)').matches;
-    const landKey = touch ? '↑' : 'SPACE';
+    const landKey = touch ? '↑' : 'ENTER / SPACE';
     show(
       'cue',
       p.brace === true
@@ -275,11 +346,19 @@ function hud(dt) {
           ? 'Priskoro'
           : ready
             ? landKey + '   •   DOPAD!'
-            : p.airLeft > 0.5 && !p.trick && !p.combo.length
-              ? touch
-                ? '360°   /   SALTO'
-                : 'Q E   •   OTOČKA     /     X C   •   SALTO'
-              : landKey + '   •   DOPAD',
+            : p.hang > 1 &&
+                p.trick &&
+                !p.next &&
+                !p.combo.length &&
+                p.airLeft + p.spinTime - moves[p.trick].duration >= 0.59
+              ? 'PRIDAJ DRUHÝ TRIK'
+              : p.airLeft > 0.5 && !p.trick && !p.combo.length
+                ? touch
+                  ? '360°   /   SALTO'
+                  : classic
+                    ? 'Q E  •  OTOČKA    /    X C  •  SALTO'
+                    : '← →  OTOČKA    /    ↓ ↑  SALTO'
+                : landKey + '   •   DOPAD',
     );
     $('flight').classList.toggle('perfect', p.brace === true || (ready && p.brace === null));
   }
@@ -297,10 +376,19 @@ function hud(dt) {
   let d = river?.s - p.s,
     secs = d / p.speed;
   const safeLead = river ? Math.min(0.5, Math.max(0.15, 0.85 - river.r / p.speed)) : 0;
-  const now = secs < safeLead && p.air < 0.2;
+  const now = secs < safeLead && !p.hang;
   let bomb = p.items.find((o) => o.kind === 'bomb' && !o.done && o.warned && o.s > p.s);
-  let warning =
-    secs < 1.53
+  const rupture = p.items.find((o) => o.kind === 'break' && o.warned && !o.done && o.s - p.s > -o.r);
+  const avoid = rupture && rupture.s - p.s > 0 && (rupture.s - p.s > 12 || p.x * rupture.x > 0);
+  let warning = avoid
+    ? rupture.x > 0
+      ? touch
+        ? '←  Drž sa vľavo'
+        : 'A  •  Drž sa vľavo'
+      : touch
+        ? 'Drž sa vpravo  →'
+        : 'D  •  Drž sa vpravo'
+    : secs < 1.53
       ? now
         ? 'Skoč!'
         : p.air > 0
@@ -311,6 +399,8 @@ function hud(dt) {
       : bomb
         ? 'Padajúci balvan'
         : '';
+  if (p.rear && !showAthlete(p) && !p.trick) warning = lead > 165 ? 'Vlna ďaleko za tebou' : 'Pohľad dozadu';
+  else if (!warning && lead < 23 && !p.hang) warning = p.energy > 3 ? 'Vlna!  •  Turbo' : 'Vlna za tebou!';
   show('warning', warning);
   $('warning').classList.toggle('now', now);
 }
@@ -321,20 +411,15 @@ function tick(t) {
   }
   const dt = Math.max(0, Math.min(0.12, (t - stamp) / 1000));
   stamp = t;
+  let simTime = dt;
   if (p.status === 'ride') {
-    const steering =
-      Number(held.has('ArrowRight') || held.has('KeyD')) - Number(held.has('ArrowLeft') || held.has('KeyA'));
-    const k = {
-      steer: steering,
-      brake: held.has('KeyS') || held.has('ArrowDown'),
-      boost: held.has('ShiftLeft') || held.has('ShiftRight') || held.has('KeyW') || held.has('ArrowUp'),
-      jump,
-      trick,
-      glance: held.has('KeyL'),
-    };
+    const k = { ...controls(held, classic), jump, trick };
+    simTime = 0;
     const n = Math.max(1, Math.ceil(dt * 120));
     for (let i = 0; i < n; i++) {
-      step(p, k, dt / n, emit);
+      const substep = (dt / n) * timeScale(p);
+      simTime += substep;
+      step(p, k, substep, emit);
       jump = k.jump = false;
       trick = k.trick = null;
     }
@@ -342,12 +427,12 @@ function tick(t) {
       look.x *= Math.exp(-dt * 5);
       look.y *= Math.exp(-dt * 5);
     }
-    hud(dt);
+    hud(simTime);
     sound.update({ ...p, active: p.status === 'ride' });
   }
-  if (p.status !== 'pause') frameTime += dt;
-  if (p.status === 'ride' && p.remaining < 14) {
-    const closing = (14 - p.remaining) / 14;
+  if (p.status !== 'pause') frameTime += simTime;
+  if (p.status === 'ride' && Math.min(p.remaining, (p.s - p.wave) / 3) < 14) {
+    const closing = 1 - Math.min(p.remaining, (p.s - p.wave) / 3) / 14;
     $('shade').style.boxShadow =
       'inset 0 0 ' +
       closing * 25 +

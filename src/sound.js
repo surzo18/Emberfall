@@ -145,6 +145,8 @@ export function createSound() {
     progress = 0,
     active,
     remaining = 60,
+    wave = -100,
+    s = 0,
   }) {
     if (!ctx) return;
     const t = ctx.currentTime;
@@ -156,7 +158,8 @@ export function createSound() {
       if (!live) step = 0;
     }
     if (!live) return;
-    const pressure = Math.max(clamp(progress), clamp(1 - remaining / 20));
+    const heat = clamp(1 - (s - wave) / 40);
+    const pressure = Math.max(clamp(progress), clamp(1 - remaining / 20), heat);
     if (nextBeat < t - 0.05) nextBeat = t;
     while (nextBeat < t + 0.145) {
       beat(nextBeat, step++, pressure);
@@ -176,7 +179,7 @@ export function createSound() {
     const chatter = 0.89 + 0.11 * Math.sin(48 * t + 2.5 * Math.sin(21 * t));
     const gust = 0.84 + 0.1 * Math.sin(t * 2.8) + 0.06 * Math.sin(t * 7.3);
     const smooth = (param, value, tau = 0.066) => param?.setTargetAtTime(value, t, tau);
-    smooth(rumble.level, 0.48 + pressure * 0.49 + load * 0.31, 0.04);
+    smooth(rumble.level, 0.48 + pressure * 0.49 + heat * 0.38 + load * 0.31, 0.04);
     smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift) * gust);
     smooth(wind.freq, 270 + v * 520 * gust + lift * 310);
     smooth(wind.pan, -0.37 - 0.32 * lift);
@@ -260,6 +263,10 @@ export function createSound() {
         break;
       case 'gate':
         bells([440, 587, 880], 0.096);
+        break;
+      case 'fracture':
+        burst(1300, 76, 1.47, 0.85, 0.02);
+        for (let i = 0; i < 5; i++) tone('triangle', 165 - i * 13, 36, 0.35, 0.18, i * 0.095);
         break;
       case 'eruption':
         burst(540, 69, 3.2, 1.38, 0.12);

@@ -1,4 +1,4 @@
-import { freshStyle, fly, land, launch, suspension } from './freestyle.js';
+import { moves, freshStyle, fly, land, launch, suspension } from './freestyle.js';
 // Distance along the descent in metres. X is measured from the local centre.
 export const caldera = {
   id: 'caldera',
@@ -8,6 +8,13 @@ export const caldera = {
   width: 19,
   sections: ['Hrana krátera', 'Čadičový kaňon', 'Lávové polia', 'Posledný zlom'],
   gates: [560, 1160, 1770],
+  // [start, fractured side, length]. Leave a safe line past adjacent rocks.
+  breaks: [
+    [207.5, -1, 18.75],
+    [635, 1, 18.75],
+    [1520, -1, 20],
+    [2197.5, 1, 17.5],
+  ],
   rivers: [258, 682, 989, 1312, 1577, 1872, 2110, 2260],
   // [distance, lateral position, radius]. Keep a readable escape route on either side.
   basalt: [
@@ -113,6 +120,7 @@ export function objects(level) {
   }
   level.basalt.forEach((a) => add('rock', ...a));
   level.rivers.forEach((s, i) => add('river', s, 0, 6 + i * 0.47));
+  level.breaks?.forEach((a) => add('break', ...a));
   level.ramps.forEach((a) => add('ramp', ...a, 2.85));
   level.bombs.forEach((a) => add('bomb', ...a, 2.75));
   level.gates.forEach((s) => add('gate', s));
@@ -131,6 +139,10 @@ export function fresh(level = caldera) {
     x: 0,
     vx: 0,
     speed: 13,
+    wave: -54,
+    rear: false,
+    cause: null,
+    ruptures: 0,
     air: 0,
     vy: 0,
     energy: 40,
@@ -156,6 +168,10 @@ export function step(p, k, dt, emit = () => {}) {
   const prev = p.s;
   p.elapsed += dt;
   p.remaining -= dt;
+  // The flow accelerates down successive slopes independently of the rider.
+  const waveSpeed = 23.8 + 6.5 * Math.min(1, Math.max(0, p.wave / p.level.length));
+  p.wave += dt * waveSpeed;
+  p.rear = !!k.rear;
   p.hit = Math.max(0, p.hit - dt);
   p.shake = Math.max(0, p.shake - dt * 3);
   suspension(p, dt, k.glance);
@@ -200,8 +216,23 @@ export function step(p, k, dt, emit = () => {}) {
   p.s += p.speed * dt;
   p.progress = Math.min(1, p.s / p.level.length);
   p.tilt += (Math.atan(slope) - p.tilt) * (1 - Math.exp(-dt * 5));
-  const takeoff = k.jump && !air;
-  if (takeoff) {
+  const wantsTrick = k.trick && Object.hasOwn(moves, k.trick);
+  const lip =
+    !air &&
+    (k.jump || wantsTrick) &&
+    p.items.find(
+      (o) => o.kind === 'ramp' && !o.done && o.s - p.s >= 0 && o.s - p.s <= 6 && Math.abs(o.x - p.x) < o.r,
+    );
+  const takeoff = (k.jump || wantsTrick) && !air;
+  function ramp(o) {
+    launch(p, true);
+    p.speed = Math.min(49, p.speed + 4);
+    p.energy = Math.min(100, p.energy + 12);
+    emit('ramp', o);
+    o.done = true;
+  }
+  if (lip) ramp(lip);
+  else if (takeoff) {
     launch(p, false);
     emit('jump');
   }
@@ -234,6 +265,23 @@ export function step(p, k, dt, emit = () => {}) {
       o.warned = true;
       emit('warn', o);
     }
+    if (o.kind === 'break') {
+      if (!o.warned && d <= 65) {
+        o.warned = true;
+        emit('fracture', o);
+      }
+      if (d <= 0 && d >= -o.r && p.x * o.x > 0.5 && p.air < 0.1) {
+        hit(o, 4);
+        o.done = true;
+      } else if (d < -o.r) {
+        o.done = true;
+        if (prev <= o.s + o.r && !p.hit) {
+          p.ruptures++;
+          emit('safe', o);
+        }
+      }
+      continue;
+    }
     if (d > 6) continue;
     if (o.kind === 'river') {
       if (d <= 0 && d >= -o.r && p.air < 0.1) {
@@ -260,11 +308,7 @@ export function step(p, k, dt, emit = () => {}) {
         }
       }
     } else if (o.kind === 'ramp' && d <= 3.5 && d >= 0 && dx < o.r && !p.hang) {
-      launch(p, true);
-      p.speed += 4;
-      p.energy = Math.min(100, p.energy + 12);
-      emit('ramp', o);
-      o.done = true;
+      ramp(o);
     } else if (o.kind === 'rock' || o.kind === 'bomb') {
       if (dx * dx + d * d < (o.r + 0.32) ** 2 && p.air < o.r * 1.13) {
         hit(o, 3);
@@ -286,8 +330,9 @@ export function step(p, k, dt, emit = () => {}) {
     if (d < -6) o.done = true;
   }
   if (touching) land(p, emit);
-  if (p.remaining <= 0) {
-    p.remaining = 0;
+  if (p.remaining <= 0 || p.wave >= p.s) {
+    p.cause = p.wave >= p.s ? 'wave' : 'time';
+    p.remaining = Math.max(0, p.remaining);
     p.status = 'lose';
     emit('lose');
   } else if (p.s >= p.level.length) {

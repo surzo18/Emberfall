@@ -3,6 +3,8 @@ import { center, elevation, floor, objects } from './course.js';
 import { paint, random, materials } from './surfaces.js';
 import { rescueCraft } from './rescue.js';
 import { createSky } from './sky.js';
+import { showAthlete } from './freestyle.js';
+import { createEruption } from './eruption.js';
 import { createMotion } from './motion.js';
 
 export function world(canvas, level) {
@@ -24,10 +26,15 @@ export function world(canvas, level) {
   rim.position.set(1, 1, 1);
   scene.add(rim);
   const sky = createSky(scene),
-    motion = createMotion(scene, camera);
-  const M = materials(),
-    rand = random(6234),
+    M = materials(),
+    motion = createMotion(scene, camera, M.glow);
+  const rand = random(6234),
     tmp = new T.Object3D();
+  const eruption = createEruption(scene, M, level);
+  const split = (s, x) =>
+    level.breaks.some(
+      ([start, side, len]) => s >= start && s <= start + len && x * side > 0.5 && Math.abs(x) <= 9.5,
+    );
   const solid = (color, rest = {}) => new T.MeshStandardMaterial({ color, ...rest });
   const lit = (color, rest = {}) => new T.MeshBasicMaterial({ color, ...rest });
   const iron = solid(0x302d38, { metalness: 0.4 }),
@@ -78,7 +85,7 @@ export function world(canvas, level) {
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
-  function patch(group, start, end, n, columns, point, mat) {
+  function patch(group, start, end, n, columns, point, mat, omit) {
     const verts = [],
       colors = [],
       uv = [],
@@ -91,7 +98,7 @@ export function world(canvas, level) {
         colors.push(tint.r, tint.g, tint.b);
         uv.push(u, v);
         let k = i * columns + j;
-        if (i && j) tri.push(k - columns - 1, k - columns, k, k - columns - 1, k, k - 1);
+        if (i && j && !omit?.(s, j)) tri.push(k - columns - 1, k - columns, k, k - columns - 1, k, k - 1);
       }
     let g = new T.BufferGeometry();
     for (let [key, arr, sz] of [
@@ -172,6 +179,7 @@ export function world(canvas, level) {
       batch(boxG, mat, ...args);
     }
     function stone(s, x, w, h, d, y = 0, tint = choose(basalt), tilt = 0) {
+      if (split(s, x)) return;
       batch(
         geo,
         M.rock,
@@ -190,14 +198,16 @@ export function world(canvas, level) {
     function shade(x, y, s, w, d) {
       batch(plane, shadow, x, y + 0.055, -s, w, d, 1, -Math.PI / 2 - 0.24, 0, 0);
     }
+    // Boundaries at ±0.5m and rows every 1.25m coincide with the break meshes.
+    const roads = Array.from({ length: 39 }, (_, i) => i * 0.5 - r);
     patch(
       group,
       start,
       end,
       64,
-      33,
+      roads.length,
       (s, j) => {
-        const x = (j / 16 - 1) * r,
+        const x = roads[j],
           a = Math.abs(x) / r;
         const tint = new T.Color(0x625e70).multiplyScalar((0.89 + 0.14 * rand()) * (1 - 0.63 * a ** 3));
         tint.r += a ** 8 * 0.54;
@@ -205,6 +215,7 @@ export function world(canvas, level) {
         return [x, floor(s, x), tint, x / 8, s / 9];
       },
       M.road,
+      (s, j) => split(s - 0.625, roads[j] - 0.25),
     );
     for (let side of [-1, 1]) {
       patch(
@@ -332,6 +343,7 @@ export function world(canvas, level) {
     for (let s = start; s < end; s += 5)
       for (let side of [-1, 1]) {
         const x = (r - 1.42) * side;
+        if (split(s, x)) continue;
         const yaw = -Math.atan((center(s + 1) - center(s - 1)) * 0.5);
         block(orange, center(s) + x, floor(s, x) + 0.04, -s, 0.12, 0.038, 1.88, -0.23, yaw);
       }
@@ -373,8 +385,8 @@ export function world(canvas, level) {
           c.add(a);
         }
         glow(c, blue, 0, 0, 0, 3.8, 4.2);
-        glow(group, blue, X, Y + 0.16, z, 2.4, 0.51);
-        bindings.push({ o, c, y: c.position.y });
+        const baseGlow = glow(group, blue, X, Y + 0.16, z, 2.4, 0.51);
+        bindings.push({ o, c, y: c.position.y, baseGlow });
       } else if (kind === 'river') {
         patch(
           group,
@@ -481,26 +493,28 @@ export function world(canvas, level) {
     const base = level.length + 26;
     rescue(t, center(base), elevation(base) + 12, -base);
     motion(t, p, look);
+    eruption(t, p);
     const { x: X, y: Y } = camera.position;
     scene.fog.density = 0.0107 + (p.status === 'ready' ? 0 : Math.max(0, 1 - p.remaining / 18)) * 0.005;
     sky(t, camera, progress);
     M.lava.uniforms.clock.value = t;
-    for (const { start, group } of chunks)
-      group.visible = start + len > s - (p.trick && !p.stable ? 175 : 21) && start < s + 222;
-    for (const { o, c, y, ring } of bindings) {
+    const external = showAthlete(p);
+    const behind = p.rear || p.cause || (p.trick && p.cameraMode === 'eyes') ? 175 : 21;
+    for (const { start, group } of chunks) group.visible = start + len > s - behind && start < s + 222;
+    for (const { o, c, y, ring, baseGlow } of bindings) {
       const d = o.s - s;
-      if (d < -24 || d > 230) continue;
+      if (d < -behind || d > 230) continue;
       if (o.kind === 'rock') {
         // Sink the struck boulder quickly so the rider never gets trapped inside it.
         const impact = p.items[o.sorted].impact;
         c.position.y = impact === undefined ? y : y - 11 * Math.min(1, (p.elapsed - impact) * 10);
-        c.visible = d >= -o.r;
+        c.visible = d >= (external ? -0.5 : -o.r) || (behind > 21 && impact === undefined);
       } else if (!ring) {
-        c.visible = !p.items[o.sorted].done;
+        c.visible = baseGlow.visible = !p.items[o.sorted].done;
         c.rotation.y = t * 1.9 + o.s;
         c.position.y = y + 0.114 * Math.sin(t * 3.5 + o.s * 0.14);
       } else {
-        c.visible = d >= -3 && !p.items[o.sorted].done;
+        c.visible = d >= (external ? -0.5 : -3) && !p.items[o.sorted].done;
         c.position.y = y + 1.25 + Math.min(180, Math.max(0, d - 9) ** 1.72 * 0.039);
         c.rotation.set(t * 1.4, t * 2, 0);
         ring.material.color.setHex(Math.sin(t * 15) > 0 ? 0xff3611 : 0xffae33);

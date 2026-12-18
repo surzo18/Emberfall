@@ -580,7 +580,7 @@ dialog .cta {
   width: 20px;
   height: 20px;
 }
-#mode[aria-pressed='true'] svg {
+#mode[data-camera='show'] svg {
   color: var(--ice);
 }
 #mode:hover {
@@ -682,7 +682,7 @@ dialog .cta {
     gap: 12px;
     font-size: 12px;
   }
-  #keys div:nth-child(4),
+  #keys div:nth-child(3),
   #keys div:last-child {
     display: none;
   }
@@ -790,5 +790,209 @@ dialog .cta {
   }
   #desc {
     line-height: 1.28;
+  }
+}
+
+[data-layout='classic'] .split,
+[data-layout='split'] .classic {
+  display: none;
+}
+#layout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ice);
+  cursor: pointer;
+}
+#classic {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ice);
+}
+#goals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 21px;
+  margin-top: 23px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fbe7d9;
+}
+#goals span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#goals span:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  border: 2px solid #ff9960;
+}
+#goals .earned {
+  color: var(--ice);
+}
+#goals .earned:before {
+  border-color: var(--ice);
+  background: var(--ice);
+  box-shadow: 0 0 12px #00ffee99;
+}
+#goals .new:after {
+  content: '✓';
+}
+#chase {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffb089;
+  font-size: 12px;
+  font-weight: 800;
+  margin-top: 12px;
+  letter-spacing: 1.6px;
+}
+#gap {
+  color: #fff;
+  font-size: 15px;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+#chase svg {
+  width: 22px;
+  height: 18px;
+  color: var(--hot);
+}
+#chase.danger {
+  color: #ffe6cd;
+}
+.danger #gap {
+  color: #ff906b;
+}
+#flight {
+  width: clamp(280px, 30vw, 445px);
+}
+.external #flight {
+  bottom: 15%;
+}
+.external #trickname {
+  font-size: clamp(19px, 2vw, 30px);
+}
+#keys .split {
+  font-family: system-ui, sans-serif;
+}
+#keys div:has(.split) kbd:nth-child(2) {
+  margin-right: 10px;
+}
+#keys div:has(.split) {
+  white-space: nowrap;
+}
+@media (max-width: 740px) {
+  #goals {
+    font-size: 12px;
+    gap: 12px;
+  }
+  #goals span {
+    gap: 5px;
+  }
+  #goals span:before {
+    width: 6px;
+    height: 6px;
+  }
+  #chase {
+    font-size: 10px;
+    gap: 5px;
+    letter-spacing: 0;
+  }
+  #chase svg {
+    display: none;
+  }
+  #gap {
+    font-size: 12px;
+  }
+  #dash {
+    bottom: 12%;
+  }
+  #hud.external #flight {
+    bottom: 22%;
+  }
+  .external #dash {
+    bottom: 11%;
+  }
+  .external #warning {
+    top: 18%;
+  }
+  #warning {
+    max-width: 96vw;
+    font-size: 21px;
+  }
+}
+@media (max-height: 550px) {
+  #goals {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  #hud.external #flight {
+    bottom: 3%;
+    padding: 5px;
+  }
+  #hud.external #dash {
+    display: none;
+  }
+  #warning {
+    top: 21%;
+    font-size: 20px;
+  }
+}
+
+.external #warning {
+  top: 16%;
+  font-size: clamp(16px, 2.1vw, 28px);
+}
+@media (max-height: 550px) {
+  .external #warning {
+    top: 22%;
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 741px) and (max-width: 920px) {
+  #keys {
+    gap: 8px;
+    font-size: 11px;
+  }
+  kbd {
+    min-width: 23px;
+    padding: 0 6px;
+  }
+}
+@media (max-width: 740px) {
+  #keys {
+    font-size: 11px;
+  }
+  #keys div:nth-child(3),
+  #keys div:nth-child(4) {
+    display: none;
+  }
+  #keys div:nth-child(5),
+  #keys div:nth-child(6) {
+    display: flex;
+  }
+  #keys {
+    gap: 8px;
+  }
+  kbd {
+    min-width: 20px;
+    padding: 0 4px;
+    margin-right: 2px;
+  }
+  #keys div:has(.split) kbd:nth-child(2),
+  kbd:last-child {
+    margin-right: 4px;
+  }
+}
+@media (max-width: 365px) {
+  #keys div:nth-child(2) {
+    display: none;
   }
 }
