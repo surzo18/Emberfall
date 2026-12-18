@@ -996,3 +996,66 @@ dialog .cta {
     display: none;
   }
 }
+#fork:not([hidden]) {
+  display: flex;
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 5px;
+  font:
+    italic 900 clamp(17px, 2.1vw, 30px) Condensed,
+    sans-serif;
+}
+#fork span {
+  padding: 5px 16px;
+  background: #14121ddd;
+  color: #74fff6;
+  white-space: pre;
+  border-bottom: 3px solid currentColor;
+  min-width: 5.7em;
+  text-align: center;
+  transform: skew(-8deg);
+}
+#fork .mine {
+  color: #ff994e;
+}
+#fork .chosen {
+  background: #74fff6;
+  color: #111320;
+  text-shadow: none;
+}
+#fork .mine.chosen {
+  background: #ff994e;
+}
+.glide #warning {
+  top: 17%;
+  font-size: clamp(16px, 1.8vw, 25px);
+  border-color: #64fff2;
+}
+.glide #feedback {
+  bottom: 20%;
+}
+#hud:has(#fork:not([hidden])) #warning {
+  top: 29%;
+}
+@media (min-height: 551px) {
+  #hud #warning.collapse {
+    top: 16%;
+    font-size: clamp(18px, 2.1vw, 30px);
+  }
+}
+#touch #pullUp,
+.glide #touch #takeoff,
+.glide #touch .airbuttons {
+  display: none;
+}
+.glide #touch #pullUp {
+  display: inline-block;
+}
+@media (max-height: 550px) {
+  #fork:not([hidden]),
+  .glide #warning {
+    top: 22%;
+  }
+}

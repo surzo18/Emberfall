@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Emberfall 0.4 — Kaldera</title>
+<title>Emberfall 0.5 — Kaldera</title>
 <style>/*STYLES*/</style>
 </head>
 <body data-mode="loading">
@@ -16,7 +16,7 @@
 <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
 </defs></svg>
 <header>
- <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD <span class="version">0.4</span></div>
+ <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD <span class="version">0.5</span></div>
  <div id="tools">
  <button id="mode" title="Kamera pri trikoch (V)" aria-label="Z očí · 360°"><svg viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="2"><path d="M3 9V5h5m8 0h5v4M3 15v4h5m8 0h5v-4M2 12h20"/><circle cx="12" cy="12" r="3" fill="#12121c"/></g></svg><span>Z očí · 360°</span></button>
  <button class="icon" id="sound" title="Zvuk (M)" aria-label="Vypnúť zvuk"><svg><use href="#speaker"/></svg></button>
@@ -25,9 +25,9 @@
  </div>
 </header>
 <main id="menu">
- <div class="eyebrow"><i></i><span id="level">TRAŤ 01 &nbsp; / &nbsp; KALDERA</span></div>
+ <div class="eyebrow"><i></i><span id="level">NO WAY BACK &nbsp; / &nbsp; KALDERA</span></div>
  <h1 id="title">EMBER<em>FALL</em></h1>
- <div id="desc">Zíď <strong>2,36 km</strong> za <strong>86 sekúnd</strong> a unikni<br>pred lávovou vlnou.</div>
+ <div id="desc"><strong>2,36 km · 86 sekúnd</strong> na únik pred lávou.<br>Vyber si most alebo preleť nad priepasťou.</div>
  <div id="stats"></div><div id="record"></div>
  <div id="goals" aria-label="Výzvy na úspešný zjazd"></div>
  <div class="row"><button id="start" class="cta"><svg><use href="#arrows"/></svg><span>Spustiť zjazd</span></button>
@@ -47,26 +47,29 @@
   <div id="trickname"></div><div class="meter"><div id="zone"></div><i id="cursor"></i></div>
   <div id="cue"></div>
  </div>
+ <div id="fork" hidden><span id="leftRoute"></span><span id="rightRoute"></span></div>
+
  <div id="warning"></div><div id="feedback"></div>
  <div id="dash"><div class="speed"><b id="speed"></b><small>KM/H</small></div>
- <div class="fuel"><div class="fuelbar"><div id="charge"></div></div><div class="legend"><span>ϟ &nbsp;TURBO</span><span id="count"></span></div></div></div>
+ <div class="fuel"><div class="fuelbar"><div id="charge"></div></div><div class="legend"><span id="powerLabel">ϟ TURBO</span><span id="count"></span></div></div></div>
 </div>
-<div id="touch"><div class="airbuttons"><button data-key="KeyE">360°</button><button data-key="KeyX">Salto</button></div><div><button data-key="KeyA">‹</button><button data-key="KeyD">›</button></div><div><button data-key="ShiftLeft">ϟ</button><button data-key="Space">↑</button></div></div>
+<div id="touch"><div class="airbuttons"><button data-key="KeyE">360°</button><button data-key="KeyX">Salto</button></div><div><button data-key="KeyA">‹</button><button data-key="KeyD">›</button></div><div><button id="throttle" data-key="ShiftLeft">ϟ</button><button id="takeoff" data-key="Space">↑</button><button id="pullUp" data-key="KeyS">↑</button></div></div>
 <dialog id="guide">
  <button class="icon" id="close" aria-label="Zavrieť">×</button>
  <div class="eyebrow"><i></i>KALDERA &nbsp; / &nbsp; 01</div>
  <h2>Ako hrať</h2>
- <p>Doska sa rozbehne sama. Sleduj čas aj náskok pred lávou. Tyrkysové šípky ukazujú bezpečnú stranu pri prepade trate.</p>
+ <p>Doska sa rozbehne sama. Pred priepasťou si vyber stranu. Oranžová vedie na banský most, tyrkysová do vzduchu. Pri tretej priepasti sa most zrúti.</p>
  <label id="layout"><input type="checkbox" id="classic"> Pôvodné ovládanie z verzie 0.2</label>
  <dl>
  <dt id="steerGuide"></dt><dd>Zatáčaj. Podrž W na turbo, S na brzdenie. Kryštály dopĺňajú energiu.</dd>
+ <dt>Wingsuit</dt><dd>Otvorí sa sám. Leť šípkami alebo použi A / D na smer, W na klesanie a S na stúpanie. Malý zameriavač ukáže, kam smeruješ. Keď je tyrkysový, mieriš do kruhu. Za posledným kruhom sa vráť do stredu a pusť výškové ovládanie.</dd>
  <dt>Enter / Space</dt><dd>Skoč na pokyn <strong>SKOČ!</strong> Pred dopadom v tyrkysovej zóne stlač znova pre bonus. Bez stlačenia pristaneš bežne.</dd>
  <dt id="trickGuide"></dt><dd><span id="trickText"></span> Trik spustí aj skok. Na rampe môžeš spojiť dva triky, druhý zadaj počas prvého.</dd>
  <dt>V</dt><dd>Celú otočku aj salto vidíš z očí jazdca. Na zemi môžeš prepnúť na stabilný horizont.</dd>
  <dt>B / L</dt><dd>Podrž B na pohľad dozadu alebo L na dosku. Ťahaním myšou sa rozhliadneš.</dd>
  <dt>Esc / R</dt><dd>Pauza alebo nový zjazd. Na dotykovej obrazovke použi tlačidlá na okrajoch.</dd>
  </dl>
- <p>Brány pridajú 3 s, každých 6 kryštálov v rade pridá 1 s. Náraz stojí 3 s, láva 4 s. Výzvy sa uložia po prejazde cieľom.</p>
+ <p>Brány pridajú 3 s, každých 6 kryštálov v rade pridá 1 s. Náraz stojí 3 s, láva 4 s a tvrdé pristátie 2 s. Výzvy sa uložia po prejazde cieľom.</p>
  <button class="cta" id="ok">Rozumiem</button>
 </dialog>
 <script>/*SCRIPT*/</script>

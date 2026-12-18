@@ -137,6 +137,7 @@ export function createSound() {
   function update({
     speed = 0,
     air = 0,
+    wings = 0,
     boost = 0,
     lean = 0,
     vx = 0,
@@ -173,14 +174,14 @@ export function createSound() {
     const side = Math.max(-1, Math.min(1, vx / 14));
     const edge = clamp(0.65 * Math.abs(lean) + 0.35 * Math.abs(side));
     const slide = clamp(Math.abs(lean - side) * 0.7 + brake);
-    const lift = clamp(air / 1.7);
-    const contact = 1 - clamp(air / 0.09);
+    const lift = clamp(air / 1.7 + wings);
+    const contact = 1 - clamp(air / 0.09 + wings);
     const load = contact * clamp(compress);
     const chatter = 0.89 + 0.11 * Math.sin(48 * t + 2.5 * Math.sin(21 * t));
     const gust = 0.84 + 0.1 * Math.sin(t * 2.8) + 0.06 * Math.sin(t * 7.3);
     const smooth = (param, value, tau = 0.066) => param?.setTargetAtTime(value, t, tau);
     smooth(rumble.level, 0.48 + pressure * 0.49 + heat * 0.38 + load * 0.31, 0.04);
-    smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift) * gust);
+    smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift + 0.22 * wings) * gust);
     smooth(wind.freq, 270 + v * 520 * gust + lift * 310);
     smooth(wind.pan, -0.37 - 0.32 * lift);
     smooth(wash.level, 0.13 * v + 0.14 * clamp(boost) + 0.09 * lift);
@@ -194,7 +195,7 @@ export function createSound() {
     smooth(deck.pan, side * 0.31);
   }
 
-  function play(name, pan = 0) {
+  function play(name, pan = 0, streak = 1) {
     if (!ctx || muted) return;
     const t = ctx.currentTime;
     const tone = (wave, a, b, d, level, wait = 0) => note(effects, t + wait, pan, wave, a, b, d, level);
@@ -205,6 +206,24 @@ export function createSound() {
         tone('sine', 2 * f, 2 * f, 0.26, 0.049, i * spacing);
       });
     switch (name) {
+      case 'spread':
+        rush(effects, t, -0.85, 260, 2800, 1.05, 0.63, 0.1, 0.85);
+        tone('triangle', 64, 315, 0.65, 0.15);
+        break;
+      case 'hoop': {
+        const pitch = [440, 523, 659, 784, 1046][streak - 1] || 440;
+        bells([pitch, pitch * 1.5], 0.065);
+        burst(1700, 420, 0.29, 0.3);
+        break;
+      }
+      case 'mine':
+        tone('triangle', 127, 46, 0.45, 0.26);
+        burst(4160, 110, 0.48, 0.56);
+        break;
+      case 'flare':
+        bells([587, 880, 1175], 0.075);
+        burst(1400, 170, 0.45, 0.64);
+        break;
       case 'jump':
         burst(420, 4000, 0.36, 0.47, 0.057);
         tone('sine', 160, 410, 0.24, 0.095);
@@ -248,6 +267,8 @@ export function createSound() {
         burst(3900, 970, 0.18, 0.34);
         tone('triangle', 229, 96, 0.15, 0.12);
         break;
+      case 'rough':
+      case 'strike':
       case 'hit':
         burst(3100, 130, 0.62, 0.95);
         tone('sawtooth', 154, 31, 0.46, 0.17);
@@ -264,6 +285,7 @@ export function createSound() {
       case 'gate':
         bells([440, 587, 880], 0.096);
         break;
+      case 'collapse':
       case 'fracture':
         burst(1300, 76, 1.47, 0.85, 0.02);
         for (let i = 0; i < 5; i++) tone('triangle', 165 - i * 13, 36, 0.35, 0.18, i * 0.095);

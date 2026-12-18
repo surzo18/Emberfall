@@ -3,6 +3,7 @@ mkdirSync('artifacts', { recursive: true });
 import { chromium } from 'playwright';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { pilot } from './pilot.js';
 import { fresh, step } from '../src/course.js';
 import assert from 'node:assert/strict';
 const b = await chromium.launch({
@@ -72,12 +73,13 @@ try {
         t = performance.now();
       }
       const event = (code, type) => window.dispatchEvent(new KeyboardEvent(type, { code }));
-      for (let { steer, boost, jump } of inputs) {
+      for (let { steer, boost, jump, brake } of inputs) {
         for (let [key, on] of [
           ['KeyD', steer === 1],
           ['KeyA', steer === -1],
           ['ShiftLeft', boost],
           ['Space', jump],
+          ['KeyS', brake],
         ])
           event(key, on ? 'keydown' : 'keyup');
         t += 100;
@@ -95,45 +97,51 @@ try {
     polling: 100,
     timeout: 10000,
   });
-  let player = fresh();
-  player.status = 'ride';
-  let inputs = [],
-    res,
-    initial = true;
-  let marks = [167, 193, 214, 247, 551, 613, 640, 680, 1190, 1350, 1755, 1904, 2303, 2355, 2500];
-  for (let i = 0; i < 1150 && player.status === 'ride'; i++) {
-    const risk = player.items.find(
-      (o) => !o.done && o.s >= player.s - 3 && ['rock', 'bomb'].includes(o.kind),
-    );
-    const river = player.items.find((o) => o.kind === 'river' && o.s > player.s);
-    const target = risk && risk.s - player.s < 42 ? (risk.x >= 0 ? -5 : 5) : 0;
-    let k = {
-      steer: Math.round(Math.max(-1, Math.min(1, (target - player.x - player.vx * 0.085) / 1.4))),
-      boost: player.energy > 18 || (player.boost > 0.25 && player.energy > 1),
-      jump: !!(river && river.s - player.s < 0.34 * player.speed && player.air === 0),
-    };
-    inputs.push({ ...k });
-    for (let j = 0; j < 12; j++) {
-      step(player, k, 1 / 120);
-      k.jump = false;
-    }
-    if (inputs.length >= 15 || player.s >= marks[0] || player.status !== 'ride') {
-      res = await p.evaluate(([inp, begin]) => window.runFrames(inp, begin), [inputs, initial]);
-      initial = false;
-      inputs = [];
-      if (player.s >= marks[0] || player.status !== 'ride') {
-        console.log(player.s, res);
-        await ss('stage' + marks.shift());
+  let res;
+  for (const mine of [false, true]) {
+    const label = mine ? 'mine' : 'air';
+    let player = fresh(undefined, Number(mine));
+    player.status = 'ride';
+    let inputs = [],
+      initial = true;
+    let marks = mine
+      ? [129, 180, 210, 270, 381, 420, 454, 1070, 1170, 1990, 2400]
+      : [
+          117, 143, 173, 191, 234, 300, 370, 411, 450, 535, 675, 1015, 1150, 1770, 1802, 1813, 1820, 1827,
+          1835, 1840, 1850, 1930, 2157, 2360,
+        ];
+    for (let i = 0; i < 1150 && player.status === 'ride'; i++) {
+      const k = pilot(player, mine);
+      inputs.push({ ...k });
+      for (let j = 0; j < 12; j++) {
+        step(player, k, 1 / 120);
+        k.jump = false;
+      }
+      if (inputs.length >= 15 || player.s >= marks[0] || player.status !== 'ride') {
+        res = await p.evaluate(([inp, begin]) => window.runFrames(inp, begin), [inputs, initial]);
+        initial = false;
+        inputs = [];
+        if (player.s >= marks[0] || player.status !== 'ride') {
+          if (player.gliding) assert.ok(await p.locator('body.glide').count());
+          await ss(label + marks.shift());
+        }
       }
     }
+    console.log('simulation', player.status, player.elapsed, player.penalty);
+    if (res[0] === 'ride')
+      res = await p.evaluate(() => window.runFrames(Array(12).fill({ steer: 0 }), false));
+    assert.equal(res[0], 'win');
+    assert.equal(player.mines, mine ? 2 : 0);
+    assert.equal(player.ringCount, mine ? 5 : 15);
+    const stats = await p.locator('#stats').textContent();
+    console.log(stats);
+    assert.ok(stats.includes(player.choices.join(' → ')));
+    assert.ok(stats.includes('Kruhy ' + player.ringCount + ' / ' + player.ringCount));
   }
-  console.log('simulation', player.status, player.elapsed, player.penalty);
-  if (res[0] === 'ride') res = await p.evaluate(() => window.runFrames(Array(12).fill({ steer: 0 }), false));
-  assert.equal(res[0], 'win');
   assert.equal(await p.locator('#goals span').count(), 3);
-  assert.ok((await p.locator('#goals .earned').count()) >= 1);
-  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-03-caldera-medals')));
-  assert.ok(stored > 0);
+  assert.equal(await p.locator('#goals .earned').count(), 3);
+  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-05-caldera-medals')));
+  assert.equal(stored, 7);
   res = await p.evaluate(() => window.runFrames([], true));
   for (let i = 0; i < 60 && res[0] === 'ride'; i++)
     res = await p.evaluate(() => window.runFrames(Array(12).fill({ steer: 0 }), false));

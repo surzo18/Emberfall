@@ -40,7 +40,7 @@ test('classic layout does not issue simultaneous steering and trick requests', (
   assert.equal(action('KeyX', true), 'back');
 });
 test('a trick at the lip keeps ramp lift and a second input can be queued immediately', () => {
-  const p = run({ s: 159, x: 0 });
+  const p = run({ s: caldera.ramps[0][0] - 5, x: caldera.ramps[0][1] });
   step(p, { trick: 'left' }, dt);
   assert.ok(p.hang > 1.2);
   step(p, { trick: 'front' }, dt);
@@ -68,7 +68,7 @@ test('each fractured section has a clear lane and a single penalty in its pool',
   }
 });
 test('a well-timed jump clears a broken lane without damage', () => {
-  const p = run({ s: 204, x: -3, speed: 37 });
+  const p = run({ s: caldera.breaks[0][0] - 3.5, x: -3, speed: 37 });
   step(p, { jump: true }, dt);
   while (p.hang) step(p, {}, dt);
   assert.equal(p.penalty, 0);

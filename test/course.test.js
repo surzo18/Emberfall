@@ -1,3 +1,4 @@
+import { inside } from '../src/routes.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fresh, step, caldera } from '../src/course.js';
@@ -70,7 +71,7 @@ test('crystal streak, gate, lava penalty, boost and ramp use their own rules', (
   let p = fresh();
   p.status = 'ride';
   const trigger = (kind, offset = 0) => {
-    const o = p.items.find((o) => o.kind === kind && !o.done);
+    const o = p.items.find((o) => o.kind === kind && !o.done && !inside(o.s));
     p.s = o.s + offset;
     p.x = o.x;
     p.hit = 0;

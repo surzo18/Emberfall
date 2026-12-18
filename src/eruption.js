@@ -1,3 +1,4 @@
+import { inside, mineOffset } from './routes.js';
 import * as T from 'three';
 import { center, floor, elevation } from './course.js';
 import { random } from './surfaces.js';
@@ -85,12 +86,13 @@ function surge(scene, M, rand) {
     // Only update the rear mesh when a camera can see it.
     g.visible = dist < 205 && (dist < 10 || p.rear || (p.cameraMode === 'eyes' && p.trick !== null));
     if (!g.visible) return;
-    const X = center(p.wave),
+    const waveX = (s) => center(s) + (inside(s) ? mineOffset(inside(s), s) : 0);
+    const X = waveX(p.wave),
       Y = elevation(p.wave);
     g.position.set(X, Y, -p.wave);
     let id = 0;
     for (const [z, y] of profile) {
-      const offsetX = center(p.wave - z) - X,
+      const offsetX = waveX(p.wave - z) - X,
         offsetY = elevation(p.wave - z) - Y;
       for (let i = 0; i <= n; i++) {
         const x = 35 * (i / n - 0.5);

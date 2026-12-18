@@ -1,3 +1,7 @@
+import { createAirCourse } from './aircourse.js';
+import { createMines } from './mine.js';
+import { createChasms } from './chasm.js';
+import { inside, mineOffset, openSky } from './routes.js';
 import * as T from 'three';
 import { center, elevation, floor, objects } from './course.js';
 import { paint, random, materials } from './surfaces.js';
@@ -33,6 +37,9 @@ export function world(canvas, level) {
     tmp = new T.Object3D();
   const eruption = createEruption(scene, M, level);
   const atmosphere = createAtmosphere(scene, level);
+  const chasms = createChasms(scene, M, level);
+  const mines = createMines(scene, M, level);
+  const skyCourse = createAirCourse(scene, M);
   const split = (s, x) =>
     level.breaks.some(
       ([start, side, len]) => s >= start && s <= start + len && x * side > 0.5 && Math.abs(x) <= 9.5,
@@ -253,187 +260,213 @@ export function world(canvas, level) {
         tint,
       );
     }
-    const nearby = events.filter(
-      (o) =>
-        o.s >= start - 20 && o.s < end + 20 && (o.kind === 'rock' || o.kind === 'river' || o.kind === 'ramp'),
-    );
-    // Boundaries at ±0.5m and rows every 1.25m coincide with the break meshes.
-    const roads = Array.from({ length: 39 }, (_, i) => i * 0.5 - r);
-    patch(
-      group,
-      start,
-      end,
-      64,
-      roads.length,
-      (s, j) => {
-        const x = roads[j],
-          a = Math.abs(x) / r;
-        // Bake soft contact shadows and heat into the road mesh. The paired
-        // tracks shift with the slope instead of repeating every texture tile.
-        const track = x - 2.45 * Math.sin(s * 0.056) - 1.5 * Math.sin(s * 0.12);
-        const rut = Math.exp(-((Math.abs(track) - 1.02) ** 2) * 3.1);
-        let shade =
-          (0.94 +
-            0.14 * rand() +
-            0.12 * Math.sin(s * 0.31 + x * 0.46) +
-            0.085 * Math.sin(s * 0.12 - x * 0.5)) *
-          (1 - 0.5 * a ** 3) *
-          (1 - 0.18 * rut);
-        let fire = a ** 5 * (0.43 + 0.095 * Math.sin(s * 0.64 + 3 * x));
-        for (const o of nearby) {
-          const d = s - o.s,
-            dx = x - o.x;
-          if (o.kind === 'river') fire += 0.58 * Math.exp(-Math.max(0, -d, d - o.r) * 0.61);
-          else if (o.kind === 'rock') {
-            const q = ((dx + 0.36 * o.r) ** 2 + (d + o.r * 0.53) ** 2 * 0.67) / o.r ** 2;
-            shade *= 0.26 + 0.74 * T.MathUtils.smoothstep(q, 0.18, 2.4);
-          } else shade *= 1 - 0.54 * Math.exp(-0.125 * (dx * dx + (d + 2.7) ** 2));
-        }
-        const tint = new T.Color(0x69667b).multiplyScalar(shade);
-        tint.r += fire;
-        tint.g += fire * 0.083;
-        return [x, floor(s, x), tint, x / 8, s / 9];
-      },
-      M.road,
-      (s, j) => split(s - 0.625, roads[j] - 0.25),
-    );
-    for (let side of [-1, 1]) {
+    if (!inside(start)) {
+      const nearby = events.filter(
+        (o) =>
+          o.s >= start - 20 &&
+          o.s < end + 20 &&
+          (o.kind === 'rock' || o.kind === 'river' || o.kind === 'ramp'),
+      );
+      // Boundaries at ±0.5m and rows every 1.25m coincide with the break meshes.
+      const roads = Array.from({ length: 39 }, (_, i) => i * 0.5 - r);
       patch(
         group,
         start,
         end,
-        48,
-        5,
+        64,
+        roads.length,
         (s, j) => {
-          const x = side * (r - 0.04 + j * 1.25 + (j ? 0.4 * Math.sin(s * 1.7) : 0));
-          return [x, floor(s, r * side) - 0.08 + j * 0.025, new T.Color(), x, s];
+          const x = roads[j],
+            a = Math.abs(x) / r;
+          // Bake soft contact shadows and heat into the road mesh. The paired
+          // tracks shift with the slope instead of repeating every texture tile.
+          const track = x - 2.45 * Math.sin(s * 0.056) - 1.5 * Math.sin(s * 0.12);
+          const rut = Math.exp(-((Math.abs(track) - 1.02) ** 2) * 3.1);
+          let shade =
+            (0.94 +
+              0.14 * rand() +
+              0.12 * Math.sin(s * 0.31 + x * 0.46) +
+              0.085 * Math.sin(s * 0.12 - x * 0.5)) *
+            (1 - 0.5 * a ** 3) *
+            (1 - 0.18 * rut);
+          let fire = a ** 5 * (0.43 + 0.095 * Math.sin(s * 0.64 + 3 * x));
+          for (const o of nearby) {
+            const d = s - o.s,
+              dx = x - o.x;
+            if (o.kind === 'river') fire += 0.58 * Math.exp(-Math.max(0, -d, d - o.r) * 0.61);
+            else if (o.kind === 'rock') {
+              const q = ((dx + 0.36 * o.r) ** 2 + (d + o.r * 0.53) ** 2 * 0.67) / o.r ** 2;
+              shade *= 0.26 + 0.74 * T.MathUtils.smoothstep(q, 0.18, 2.4);
+            } else shade *= 1 - 0.54 * Math.exp(-0.125 * (dx * dx + (d + 2.7) ** 2));
+          }
+          const tint = new T.Color(0x69667b).multiplyScalar(shade);
+          tint.r += fire;
+          tint.g += fire * 0.083;
+          return [x, floor(s, x), tint, x / 8, s / 9];
         },
-        M.lava,
+        M.road,
+        (s, j) => split(s - 0.625, roads[j] - 0.25),
       );
-      // Cooling columns enclose the canyon, then give way to a lava cascade field.
-      if (start >= 560 && start < 1150) {
-        for (let i = 0; i < 40; i++) {
-          const s = start + i * 2,
-            x = side * (13.8 + Math.sin(s * 0.081) * 1.3 + rand() * 2.2);
-          const height = 11 + 4 * Math.sin(s * 0.074 + side * 2) + 7 * rand();
-          batch(
-            column,
-            M.rock,
-            center(s) + x,
-            elevation(s) + height * 0.43,
-            -s,
-            1.65,
-            height,
-            2,
-            0.07,
-            rand(),
-            side * 0.044,
-            choose(basalt),
-          );
-          batch(
-            column,
-            M.rock,
-            center(s) + x * 0.87,
-            elevation(s) + height * 0.14,
-            -s,
-            1.02,
-            height * 0.38,
-            1.32,
-            0.05,
-            rand(),
-            -side * 0.052,
-            choose(basalt),
-          );
-        }
-      }
-      if ((start >= 1120 && start < 1770) || start === 320) {
-        for (const s of [start + 18, start + 56]) {
-          const h = 7 + rand() * 7,
-            x = side * 12.7;
-          const y = elevation(s);
-          block(M.lava, center(s) + x, y + h * 0.47, -s, 1.4, h, 4.2, 0, 0.19, -side * 0.19);
-          for (let i = 0; i < 3; i++)
-            glow(group, hot, center(s) + x - side * 1.2, y + h * (0.12 + i * 0.32), -s, 7, 9);
-          for (const offs of [-3.65, 3.65])
-            stone(s + offs, x + side * 1.64, 2.57, h * 1.32, 2.3, -1, 0x423e4c);
-        }
-      }
-      if (start >= 1760 && start < level.length) {
-        const s = start + 29,
-          x = side * 12,
-          y = elevation(s);
-        for (const off of [-1, 1]) block(iron, center(s) + x + off * 1.2, y + 5, -s, 0.29, 14, 0.32);
-        for (let i = 0; i < 5; i++) {
-          block(orange, center(s) + x, y + 1.3 + i * 2.2, -s, 0.19, 3.3, 0.24, 0, 0, i % 2 ? 0.83 : -0.83);
-          block(iron, center(s) + x, y + 2.42 + i * 2.2, -s, 2.7, 0.21, 0.23);
-        }
-        block(iron, center(s) + x, y + 12.1, -s, 3.8, 1.5, 0.87);
-        for (let i = -1; i <= 1; i++)
-          block(white, center(s) + x + i * 1.14, y + 12.1, -s + 0.5, 0.98, 1.15, 0.22);
-        glow(group, sunlight, center(s) + x, y + 12, -s + 0.65, 9, 7);
-      }
-      for (let i = 0; i < 49; i++) {
-        const s = start + rand() * len,
-          far = i % 3 === 0;
-        const x = side * (far ? 19 + rand() * 17 : 12.9 + rand() * 5.4);
-        let w = far ? 4 + rand() * 6 : 1.6 + rand() * 3.1;
-        const open = (1 + Math.sin(0.031 * s + side * 0.9)) * 0.5;
-        let h = far ? 4 + rand() * (7 + 18 * open) : 1 + rand() * (4 + open * 6);
-        if (s < 125 && side > 0) h *= 0.44;
-        stone(
-          s,
-          x,
-          Math.min(w, Math.abs(x) - 10.1),
-          h,
-          2.5 + rand() * 4,
-          -0.9,
-          choose(basalt),
-          side * (rand() - 0.3) * 0.25,
-        );
-      }
-      for (let i = 0; i < 130; i++) {
-        let s = start + rand() * len,
-          x = side * (r - 0.7 + rand() * 2.9);
-        const w = rand() ** 3 * 0.62 + 0.07;
-        stone(s, x, w, w * (0.5 + rand()), w * 1.3, -0.05, rand() < 0.25 ? 0xac4221 : choose(basalt));
-      }
-      for (let i = 0; i < 92; i++) {
-        const w = 0.026 + 0.18 * rand() ** 3;
-        stone(start + rand() * len, side * (3.3 + rand() * 6), w, 0.62 * w, w * 1.2, -0.01);
-      }
-      for (let s = start + 4; s < end; s += 8) {
-        let x = side * (r + 1.23);
-        glow(group, hot, center(s) + x, elevation(s) + 0.8, -s, 10, 4);
-      }
-      for (let s = start + 10; s < end; s += 20) {
-        let off = side * (r + 0.05),
-          x = center(s) + off,
-          y = floor(s, off);
-        const tall = (s - 10) % 40 === 0;
-        block(iron, x, y + 0.3, -s, 0.4, 1.6, 0.4);
-        block(yellow, x, y + 0.99, -s, 0.44, 0.17, 0.44);
-        block(iron, x, y + 1.6, -s, 0.11, tall ? 4.7 : 1.9, 0.11);
-        block(white, x, y + (tall ? 3.96 : 2.55), -s, 0.13, 0.22, 0.13);
-        if (tall)
-          batch(plane, flag, x + side * 0.53, y + 2.6, -s, 1.02, 2.5, 1, 0, -side * 0.27, -side * 0.04);
-        glow(group, sunlight, x, y + 1, -s + 0.26, 1.8);
-      }
-    }
-    // Slope markers and trails of broken volcanic crust.
-    for (let s = start; s < end; s += 5)
       for (let side of [-1, 1]) {
-        const x = (r - 1.42) * side;
-        if (split(s, x)) continue;
-        const yaw = -Math.atan((center(s + 1) - center(s - 1)) * 0.5);
-        block(orange, center(s) + x, floor(s, x) + 0.04, -s, 0.12, 0.038, 1.88, -0.23, yaw);
+        patch(
+          group,
+          start,
+          end,
+          48,
+          5,
+          (s, j) => {
+            const x = side * (r - 0.04 + j * 1.25 + (j ? 0.4 * Math.sin(s * 1.7) : 0));
+            return [x, floor(s, r * side) - 0.08 + j * 0.025, new T.Color(), x, s];
+          },
+          M.lava,
+        );
+        // Cooling columns enclose the canyon, then give way to a lava cascade field.
+        if (start >= 560 && start < 1150) {
+          for (let i = 0; i < 40; i++) {
+            const s = start + i * 2,
+              x = side * (13.8 + Math.sin(s * 0.081) * 1.3 + rand() * 2.2);
+            const height = 11 + 4 * Math.sin(s * 0.074 + side * 2) + 7 * rand();
+            batch(
+              column,
+              M.rock,
+              center(s) + x,
+              elevation(s) + height * 0.43,
+              -s,
+              1.65,
+              height,
+              2,
+              0.07,
+              rand(),
+              side * 0.044,
+              choose(basalt),
+            );
+            batch(
+              column,
+              M.rock,
+              center(s) + x * 0.87,
+              elevation(s) + height * 0.14,
+              -s,
+              1.02,
+              height * 0.38,
+              1.32,
+              0.05,
+              rand(),
+              -side * 0.052,
+              choose(basalt),
+            );
+          }
+        }
+        if ((start >= 1120 && start < 1770) || start === 320) {
+          for (const s of [start + 18, start + 56]) {
+            const h = 7 + rand() * 7,
+              x = side * 12.7;
+            const y = elevation(s);
+            block(M.lava, center(s) + x, y + h * 0.47, -s, 1.4, h, 4.2, 0, 0.19, -side * 0.19);
+            for (let i = 0; i < 3; i++)
+              glow(group, hot, center(s) + x - side * 1.2, y + h * (0.12 + i * 0.32), -s, 7, 9);
+            for (const offs of [-3.65, 3.65])
+              stone(s + offs, x + side * 1.64, 2.57, h * 1.32, 2.3, -1, 0x423e4c);
+          }
+        }
+        if (start >= 1760 && start < level.length) {
+          const s = start + 29,
+            x = side * 12,
+            y = elevation(s);
+          for (const off of [-1, 1]) block(iron, center(s) + x + off * 1.2, y + 5, -s, 0.29, 14, 0.32);
+          for (let i = 0; i < 5; i++) {
+            block(orange, center(s) + x, y + 1.3 + i * 2.2, -s, 0.19, 3.3, 0.24, 0, 0, i % 2 ? 0.83 : -0.83);
+            block(iron, center(s) + x, y + 2.42 + i * 2.2, -s, 2.7, 0.21, 0.23);
+          }
+          block(iron, center(s) + x, y + 12.1, -s, 3.8, 1.5, 0.87);
+          for (let i = -1; i <= 1; i++)
+            block(white, center(s) + x + i * 1.14, y + 12.1, -s + 0.5, 0.98, 1.15, 0.22);
+          glow(group, sunlight, center(s) + x, y + 12, -s + 0.65, 9, 7);
+        }
+        for (let i = 0; i < 49; i++) {
+          const s = start + rand() * len,
+            far = i % 3 === 0;
+          const x = side * (far ? 19 + rand() * 17 : 12.9 + rand() * 5.4);
+          let w = far ? 4 + rand() * 6 : 1.6 + rand() * 3.1;
+          const open = (1 + Math.sin(0.031 * s + side * 0.9)) * 0.5;
+          let h = far ? 4 + rand() * (7 + 18 * open) : 1 + rand() * (4 + open * 6);
+          if (s < 125 && side > 0) h *= 0.44;
+          stone(
+            s,
+            x,
+            Math.min(w, Math.abs(x) - 10.1),
+            h,
+            2.5 + rand() * 4,
+            -0.9,
+            choose(basalt),
+            side * (rand() - 0.3) * 0.25,
+          );
+        }
+        for (let i = 0; i < 130; i++) {
+          let s = start + rand() * len,
+            x = side * (r - 0.7 + rand() * 2.9);
+          const w = rand() ** 3 * 0.62 + 0.07;
+          stone(s, x, w, w * (0.5 + rand()), w * 1.3, -0.05, rand() < 0.25 ? 0xac4221 : choose(basalt));
+        }
+        for (let i = 0; i < 92; i++) {
+          const w = 0.026 + 0.18 * rand() ** 3;
+          stone(start + rand() * len, side * (3.3 + rand() * 6), w, 0.62 * w, w * 1.2, -0.01);
+        }
+        for (let s = start + 4; s < end; s += 8) {
+          let x = side * (r + 1.23);
+          glow(group, hot, center(s) + x, elevation(s) + 0.8, -s, 10, 4);
+        }
+        for (let s = start + 10; s < end; s += 20) {
+          let off = side * (r + 0.05),
+            x = center(s) + off,
+            y = floor(s, off);
+          const tall = (s - 10) % 40 === 0;
+          block(iron, x, y + 0.3, -s, 0.4, 1.6, 0.4);
+          block(yellow, x, y + 0.99, -s, 0.44, 0.17, 0.44);
+          block(iron, x, y + 1.6, -s, 0.11, tall ? 4.7 : 1.9, 0.11);
+          block(white, x, y + (tall ? 3.96 : 2.55), -s, 0.13, 0.22, 0.13);
+          if (tall)
+            batch(plane, flag, x + side * 0.53, y + 2.6, -s, 1.02, 2.5, 1, 0, -side * 0.27, -side * 0.04);
+          glow(group, sunlight, x, y + 1, -s + 0.26, 1.8);
+        }
       }
+      // Slope markers and trails of broken volcanic crust.
+      for (let s = start; s < end; s += 5)
+        for (let side of [-1, 1]) {
+          const x = (r - 1.42) * side;
+          if (split(s, x)) continue;
+          const yaw = -Math.atan((center(s + 1) - center(s - 1)) * 0.5);
+          block(orange, center(s) + x, floor(s, x) + 0.04, -s, 0.12, 0.038, 1.88, -0.23, yaw);
+        }
+    }
     for (const o of events.filter((o) => o.s >= start && o.s < end)) {
       const { s, x, r: radius, kind } = o,
-        X = center(s) + x,
+        crossing = inside(s),
+        track = (a) => center(a) + (crossing ? mineOffset(crossing, a) : 0),
+        X = track(s) + x,
         Y = floor(s, x),
         z = -s;
       const relative = (m, dx, dy, dz, ...v) => block(m, X + dx, Y + dy, z + dz, ...v);
-      if (kind === 'rock') {
+      if (kind === 'crate') {
+        const c = new T.Group();
+        c.position.set(X, Y, z);
+        c.rotation.x = -0.36;
+        group.add(c);
+        function panel(mat, x, y, z, w, h, d) {
+          const mesh = new T.Mesh(boxG, mat);
+          mesh.position.set(x, y, z);
+          mesh.scale.set(w, h, d);
+          c.add(mesh);
+          return mesh;
+        }
+        panel(iron, 0, 1, 0, 3.15, 2, 2.1);
+        panel(orange, 0, 1, 1.05, 2.94, 1.65, 0.06);
+        for (const side of [-1, 1]) {
+          panel(iron, 1.08 * side, 1, 0, 0.19, 2.08, 2.26);
+          panel(yellow, 1.37 * side, 1, 1.1, 0.14, 1.6, 0.065);
+          panel(white, 0, 1, 1.1, 1.72, 0.14, 0.08).rotation.z = side * 0.75;
+        }
+        bindings.push({ o, c, y: Y });
+      } else if (kind === 'rock') {
         const c = new T.Mesh(outcrops[o.index % outcrops.length], M.rock.clone());
         c.material.color.setHex(0x64565b);
         c.rotation.set(rand() * 0.18, rand() * 3, 0.12);
@@ -481,7 +514,7 @@ export function world(canvas, level) {
         }
       } else if (kind === 'ramp') {
         // Follow the bend across the takeoff so the rear lip meets the ash.
-        const yaw = -Math.atan((center(s) - center(s - 5.6)) / 5.6);
+        const yaw = -Math.atan((track(s) - track(s - 5.6)) / 5.6);
         const pitch = Math.atan((Y + 1.68 - floor(s - 5.6, x)) / 5.6);
         const launchPad = (m, lateral, d, h, w, height, length, tilt = 0) => {
           const a = Math.sin(yaw),
@@ -587,8 +620,13 @@ export function world(canvas, level) {
     rescue(t, center(base), elevation(base) + 12, -base);
     motion(t, p, look);
     eruption(t, p);
+    chasms(t, p);
+    mines(t, p);
+    skyCourse(t, p);
     const { x: X, y: Y } = camera.position;
-    scene.fog.density = 0.0107 + (p.status === 'ready' ? 0 : Math.max(0, 1 - p.remaining / 18)) * 0.005;
+    const skyOpenness = openSky(s);
+    scene.fog.density =
+      0.0107 - 0.0066 * skyOpenness + (p.status === 'ready' ? 0 : Math.max(0, 1 - p.remaining / 18)) * 0.005;
     const flash = atmosphere(t, p, camera);
     const canyon = T.MathUtils.smoothstep(s, 535, 620) * (1 - T.MathUtils.smoothstep(s, 1115, 1190));
     sun.intensity = 2.84 - 1.42 * canyon + flash * 0.6;
@@ -597,11 +635,12 @@ export function world(canvas, level) {
     sky(t, camera, progress, flash);
     M.lava.uniforms.clock.value = t;
     const behind = p.rear || p.cause || (p.trick && p.cameraMode === 'eyes') ? 175 : 21;
-    for (const { start, group } of chunks) group.visible = start + len > s - behind && start < s + 222;
+    for (const { start, group } of chunks)
+      group.visible = start + len > s - behind && start < s + 222 + skyOpenness * 144;
     for (const { o, c, y, ring, baseGlow } of bindings) {
       const d = o.s - s;
-      if (d < -behind || d > 230) continue;
-      if (o.kind === 'rock') {
+      if (d < -behind || d > 230 + skyOpenness * 144) continue;
+      if (o.kind === 'rock' || o.kind === 'crate') {
         // Sink the struck boulder quickly so the rider never gets trapped inside it.
         const impact = p.items[o.sorted].impact;
         c.position.y = impact === undefined ? y : y - 11 * Math.min(1, (p.elapsed - impact) * 10);

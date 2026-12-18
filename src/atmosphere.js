@@ -1,3 +1,4 @@
+import { inside } from './routes.js';
 import * as T from 'three';
 import { center, floor } from './course.js';
 import { paint, random } from './surfaces.js';
@@ -117,7 +118,7 @@ function vapour(scene, rand) {
       const x = (i % 2 === 0 ? -1 : 1) * (10.3 + b * 2.7) + u * 3.2;
       const heat = (1 - u) ** 2;
       cells.setXYZW(i, center(s) + x, floor(s, x) + 0.24 + u * (2.5 + c * 6), -s, (1.8 + c * 3.5) * (1 + u));
-      const fade = 1 - T.MathUtils.smoothstep(Math.abs(s - p.s), 38, 60);
+      const fade = inside(s) ? 0 : 1 - T.MathUtils.smoothstep(Math.abs(s - p.s), 38, 60);
       tint.setXYZW(
         i,
         0.34 + 0.64 * heat,
@@ -154,13 +155,13 @@ export function createAtmosphere(scene, level) {
     const near = Math.abs(gap) < Math.abs(edge - x);
     const sx = near ? x : edge,
       ss = s + (near ? gap : 1.75);
-    light.position.set(center(ss) + sx, floor(ss, sx) + 0.68, -ss);
+    light.position.set(center(ss) + p.offset + sx, floor(ss, sx) + 0.68, -ss);
     const pulse = 0.93 + 0.07 * Math.sin(7 * t) + 0.06 * Math.sin(t * 14.5);
     light.intensity = (near ? 5.8 : 17) * pulse;
     if (p.elapsed < lastCell || p.cells < lastCount) lastCell = -1;
     if (p.cells > lastCount) lastCell = p.elapsed;
     lastCount = p.cells;
-    gleam.position.set(center(s) + x + 0.18, floor(s, x) + p.air + 1.24, -s - 1.42);
+    gleam.position.set(center(s) + p.offset + x + 0.18, floor(s, x) + p.air + 1.24, -s - 1.42);
     gleam.intensity = 2.8 * Math.max(0, 1 - (p.elapsed - lastCell) * 3.3) ** 2 + 1.18 * p.boost;
     return flash(t, camera, p.stable);
   };

@@ -5,7 +5,21 @@ export function action(code, classic) {
   if (!classic && arrows[code]) return arrows[code];
   return shortcuts[code];
 }
-export function controls(held, classic) {
+export function controls(held, classic, gliding = false) {
+  // Both hands can steer the suit. A vertical arrow points in the
+  // intended direction of flight, even when the classic layout is on.
+  if (gliding) {
+    const arrows = held.has('ArrowUp') || held.has('ArrowDown');
+    return {
+      steer:
+        Number(held.has('KeyD') || held.has('ArrowRight')) -
+        Number(held.has('KeyA') || held.has('ArrowLeft')),
+      brake: arrows ? held.has('ArrowUp') : held.has('KeyS'),
+      boost: arrows
+        ? held.has('ArrowDown')
+        : held.has('KeyW') || held.has('ShiftLeft') || held.has('ShiftRight'),
+    };
+  }
   const either = (letter, arrow) => held.has(letter) || (classic && held.has(arrow));
   return {
     steer: Number(either('KeyD', 'ArrowRight')) - Number(either('KeyA', 'ArrowLeft')),

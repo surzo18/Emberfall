@@ -1,3 +1,4 @@
+import { approach, arch, collapseAt, lastLanding } from './routes.js';
 import { action, controls } from './controls.js';
 import { moves, perfectWindow, timeScale } from './freestyle.js';
 import { caldera, fresh, step } from './course.js';
@@ -12,7 +13,8 @@ const show = (id, t) => {
 const sound = createSound(),
   held = new Set(),
   look = { x: 0, y: 0 };
-let p = fresh(),
+let run = 0,
+  p = fresh(),
   muted = false,
   flash = 0,
   stamp = 0,
@@ -28,12 +30,12 @@ let p = fresh(),
   medals = 0;
 const cameras = { eyes: 'Z očí · 360°', steady: 'Stabilná' };
 const goals = [
-  ['2 triky v skoku', (p) => p.comboBest >= 2],
-  ['3 presné dopady', (p) => p.perfects >= 3],
-  ['Čas pod 1:15', (p) => p.elapsed < 75],
+  ['3 kruhy v rade', (p) => p.ringBest >= 3],
+  ['Oba mosty', (p) => p.mines === 2],
+  ['Čas pod 1:07', (p) => p.elapsed < 67],
 ];
 const points = (n) => n.toLocaleString('sk-SK');
-const records = 'emberfall-03-' + caldera.id;
+const records = 'emberfall-05-' + caldera.id;
 try {
   best = Number(localStorage.getItem(records)) || 0;
   styleBest = Number(localStorage.getItem(records + '-style')) || 0;
@@ -55,7 +57,7 @@ function applyMode() {
 }
 applyMode();
 $('mode').onclick = () => {
-  if (p.hang && (p.status === 'ride' || p.status === 'pause')) {
+  if ((p.hang || p.gliding) && (p.status === 'ride' || p.status === 'pause')) {
     $('mode').blur();
     return;
   }
@@ -149,10 +151,11 @@ function change(status) {
     points(p.score) +
       ' b.   ·   Triky ' +
       p.landed +
-      '   ·   Presné dopady ' +
-      p.perfects +
-      '   ·   Tesné prejazdy ' +
-      p.closeCalls,
+      '   ·   Kruhy ' +
+      p.ringCount +
+      ' / ' +
+      p.flights * 5 +
+      (p.choices.length ? '   ·   ' + p.choices.join(' → ') : ''),
   );
   show(
     'level',
@@ -193,7 +196,7 @@ function change(status) {
 function start(reset = false) {
   if (!scene || $('guide').open) return;
   if (reset || p.status !== 'pause') {
-    p = fresh();
+    p = fresh(caldera, run++ % 2);
     applyMode();
     flash = 0;
     show('feedback', '');
@@ -233,7 +236,7 @@ $('fullscreen').onclick = async () => {
 };
 function press(code) {
   if (held.has(code)) return;
-  const input = action(code, classic);
+  const input = p.gliding && code.startsWith('Arrow') ? null : action(code, classic);
   if (input === 'jump') jump = true;
   else if (input) trick = input;
   held.add(code);
@@ -299,7 +302,17 @@ function emit(name, o, value) {
           : name === 'spin' || name === 'edge'
             ? value
             : 0;
-  sound.play(name, pan);
+  sound.play(name, pan, p.ringStreak);
+  if (name === 'collapse') flash = 0;
+  if (name === 'mine') toast('Baňa   •   Sleduj kryštály', 1.25, '#ffc386');
+  if (name === 'mineExit') toast('Most za tebou   +20 ϟ', 0.95);
+  if (name === 'spread') toast(touch ? 'Wingsuit' : 'Wingsuit   •   Leť šípkami', 1);
+  if (name === 'hoop') toast('Kruh ×' + p.ringStreak + '   +' + value + ' b.', 0.65);
+  if (name === 'missRing') toast('Mimo kruhu', 0.52, '#ffb87c');
+  if (name === 'strike') toast('Náraz   −3 s', 1, '#ff9878');
+  if (name === 'flare') toast('Čisté pristátie   +350 b.', 1.08);
+  if (p.s >= lastLanding && (name === 'flare' || name === 'rough')) sound.play('eruption');
+  if (name === 'rough') toast('Tvrdé pristátie   −2 s', 1.05, '#ff9878');
   if (name === 'trick' || name === 'perfect')
     toast(
       (name === 'perfect' ? 'Presný dopad' : p.combo.map((key) => moves[key].label).join(' + ')) +
@@ -332,7 +345,16 @@ function hud(dt) {
   $('hud').classList.toggle('airborne', !!p.hang);
   show('points', points(p.score));
   const streak = Math.min(p.styleStreak, 3);
-  show('mult', streak ? '×' + (1 + streak * 0.25).toLocaleString('sk-SK') : '');
+  show(
+    'mult',
+    p.gliding
+      ? p.ringStreak
+        ? '×' + p.ringStreak
+        : ''
+      : streak
+        ? '×' + (1 + streak * 0.25).toLocaleString('sk-SK')
+        : '',
+  );
   $('flight').hidden = !p.hang || p.spoiled;
   if (p.hang && !p.spoiled) {
     const names = p.combo.map((key) => moves[key].label);
@@ -369,12 +391,16 @@ function hud(dt) {
   }
   show('clock', format(p.remaining));
   $('clock').style.color = p.remaining < 12 ? '#ff6431' : '';
-  show('stage', caldera.sections[p.section]);
+  show('stage', p.rift ? (p.gliding ? p.rift.name : 'Banský most') : caldera.sections[p.section]);
   show('distance', Math.ceil(caldera.length - p.s) + ' m do cieľa');
   $('fill').style.width = p.progress * 100 + '%';
   show('speed', String(Math.round(p.speed * 3.6)));
   $('charge').style.width = p.energy + '%';
-  show('count', '◆ ' + p.cells);
+  show('count', p.gliding ? '◎ ' + p.ringCount : '◆ ' + p.cells);
+  show('powerLabel', p.gliding ? (touch ? 'WINGSUIT' : 'ŠÍPKY') : 'ϟ TURBO');
+
+  document.body.classList.toggle('glide', p.gliding);
+  show('throttle', p.gliding ? '↓' : 'ϟ');
   flash -= dt;
   $('feedback').style.opacity = p.hang && !p.spoiled ? 0 : Math.min(1, Math.max(0, flash * 6));
   let river = p.items.find((o) => o.kind === 'river' && !o.done && o.s >= p.s);
@@ -404,8 +430,46 @@ function hud(dt) {
       : bomb
         ? 'Padajúci balvan'
         : '';
+  if (!warning && p.s > lastLanding + 67 && lead < 36 && !p.hang && p.energy >= 5 && !p.pressingBoost)
+    warning = touch ? 'Vlna!   •   ϟ' : 'Vlna!   •   W  turbo';
   if (p.rear && !p.hang) warning = lead > 165 ? 'Vlna ďaleko za tebou' : 'Pohľad dozadu';
   else if (!warning && lead < 23 && !p.hang) warning = p.energy > 3 ? 'Vlna!  •  Turbo' : 'Vlna za tebou!';
+  const fork = approach(p.s);
+  $('fork').hidden = !fork || fork.final || p.rear || !!p.trick;
+  if (fork && !p.rear) {
+    if (fork.final) warning = p.s < collapseAt ? 'Posledný most' : 'Most padá!   •   Let';
+    else
+      for (const side of [-1, 1]) {
+        const id = side < 0 ? 'leftRoute' : 'rightRoute';
+        const mine = fork.side === side;
+        show(
+          id,
+          (side < 0 ? (touch ? '‹  ' : 'A   ') : '') +
+            (mine ? 'BAŇA' : 'WINGSUIT') +
+            (side > 0 ? (touch ? '  ›' : '   D') : ''),
+        );
+        $(id).classList.toggle('mine', mine);
+        $(id).classList.toggle('chosen', mine === p.x * fork.side > 0);
+      }
+  }
+  if (p.gliding) {
+    const target = p.paths[p.rift.id].rings.find((o) => o.s > p.s);
+    warning = '';
+    if (!target) {
+      warning =
+        Math.abs(p.flightX) >= 10
+          ? p.flightX > 0
+            ? '←   Do stredu'
+            : 'Do stredu   →'
+          : Math.abs(p.altitude) >= 8
+            ? 'Vyrovnaj let'
+            : 'Pristátie';
+    } else {
+      const diff = target.y - arch(p.rift, target.s) - p.altitude - p.lift * 0.2;
+      if (Math.abs(diff) > 4) warning = diff > 0 ? '↑   Stúpaj' : '↓   Klesaj';
+    }
+  }
+  $('warning').classList.toggle('collapse', !!fork?.final);
   show('warning', warning);
   $('warning').classList.toggle('now', now);
 }
@@ -418,7 +482,7 @@ function tick(t) {
   stamp = t;
   let simTime = dt;
   if (p.status === 'ride') {
-    const k = { ...controls(held, classic), jump, trick };
+    const k = { ...controls(held, classic, p.gliding), jump, trick };
     simTime = 0;
     const n = Math.max(1, Math.ceil(dt * 120));
     for (let i = 0; i < n; i++) {

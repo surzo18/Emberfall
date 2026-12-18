@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createWing } from './wings.js';
 
 // Dimensions in millimetres. Each ring defines z, centre x/y, width and height.
 // Build a single faceted shell for the suit and another for its illuminated insets.
@@ -234,6 +235,16 @@ function makeGlove(watch) {
     g.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(colours[i], 3));
     g.computeVertexNormals();
+    // Extend the last sleeve ring toward the shoulder as the hand reaches out.
+    if (!i) {
+      const cuff = g.attributes.position.clone();
+      for (let j = 0; j < cuff.count; j++)
+        if (cuff.getZ(j) > 229) {
+          cuff.setZ(j, 408);
+          cuff.setY(j, cuff.getY(j) - 102);
+        }
+      g.morphAttributes.position = [cuff];
+    }
     const settings = { vertexColors: true, fog: false };
     const mat = i
       ? new T.MeshBasicMaterial({ ...settings, toneMapped: false })
@@ -246,9 +257,27 @@ function makeGlove(watch) {
 export function createRider(camera) {
   const arms = [makeGlove(true), makeGlove(false)];
   camera.add(...arms);
+  const suits = arms.map((arm, i) => createWing(camera, arm, i === 0 ? -1 : 1));
   return function update(
     time,
-    { lean, speed, air, boost, hit, brake, compress, glance, torque, arc, inverted, winding, aspect, fov },
+    {
+      lean,
+      speed,
+      air,
+      boost,
+      hit,
+      brake,
+      compress,
+      glance,
+      torque,
+      arc,
+      inverted,
+      winding,
+      aspect,
+      fov,
+      wings = 0,
+      dive = 0,
+    },
   ) {
     const height = Math.tan((fov * Math.PI) / 360);
     const spread = Math.min(aspect, 2.1);
@@ -294,6 +323,31 @@ export function createRider(camera) {
         side * (0.54 + bank * 0.26 + lift * 0.16 + inverted * 0.58),
         'YXZ',
       );
+      arm.children[0].morphTargetInfluences[0] = wings;
+      if (wings > 0) {
+        const mix = (a, b) => a + (b - a) * wings;
+        const reach = 0.46 + 0.034 * dive;
+        const tip = lean * side;
+        const narrow = Math.min(1, spread / 1.53);
+        const sail = ((0.001 * height) / 0.727) * Math.sqrt(narrow);
+        const flySize = mix(size, sail);
+        arm.scale.set(side * flySize, flySize, flySize);
+        arm.position.set(
+          mix(arm.position.x, side * (0.705 + 0.031 * tip - 0.02 * (1 - narrow)) * height * spread * reach),
+          mix(
+            arm.position.y,
+            (-0.366 - 0.125 * tip - 0.09 * dive + wave - 0.23 * (1 - narrow)) * height * reach,
+          ),
+          mix(arm.position.z, -reach),
+        );
+        arm.rotation.set(
+          mix(arm.rotation.x, 0.54 - 0.08 * dive + wave * 1.6 + 0.24 * (1 - narrow)),
+          mix(arm.rotation.y, -side * (1.27 + 0.05 * tip - 0.38 * (1 - narrow))),
+          mix(arm.rotation.z, side * (0.22 + 0.24 * tip - 0.135 * dive)),
+          'YXZ',
+        );
+      }
+      suits[i](time, wings, lean * side, dive);
     });
   };
 }

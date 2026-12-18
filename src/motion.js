@@ -1,3 +1,4 @@
+import { mineOffset, inside, arch } from './routes.js';
 import * as T from 'three';
 import { createDeck } from './deck.js';
 import { createRider } from './rider.js';
@@ -21,8 +22,10 @@ export function createMotion(scene, camera) {
     const { s, x, air, speed, lean, shake, boost, hit, tuck, brake, compress, glance, bail } = p;
     const intro = p.status === 'ready';
     const power = p.stable ? 0.32 : 1;
-    const yaw = -Math.atan((center(s + 24) - center(s)) / 24);
-    const incline = Math.atan((elevation(s + 22) - elevation(s)) / 22);
+    const ahead = p.rift && !p.gliding ? mineOffset(p.rift, s + 24) : 0;
+    const yaw = -Math.atan((center(s + 24) + ahead - center(s) - p.offset) / 24);
+    const curve = p.gliding ? (arch(p.rift, s + 22) - arch(p.rift, s)) * p.wings : 0;
+    const incline = Math.atan((elevation(s + 22) - elevation(s) + curve) / 22);
     const speedRatio = Math.min(1, Math.max(0, (speed - 13) / 32));
     const { spin, flip } = rotation(p);
     const torque = Math.sin(spin),
@@ -32,9 +35,13 @@ export function createMotion(scene, camera) {
     const rocking = Math.sin(s * 0.64) * 0.009 + Math.sin(s * 1.35) * 0.005;
     const vibration = power * shake * 0.052;
     const glancePitch = Math.min(1.18, glance * 1.17 - look.y);
-    const dip = Math.min(0.19, air * 0.044) + 0.045 * brake + compress * 0.078;
+    const dip =
+      Math.min(0.19, air * 0.044) * (1 - p.wings) +
+      p.wings * (-0.034 + p.dive * 0.16) +
+      0.045 * brake +
+      compress * 0.078;
     camera.position.set(
-      center(s) + x + 0.18 * lean + vibration * Math.sin(t * 84),
+      center(s) + p.offset + x + 0.18 * lean + vibration * Math.sin(t * 84),
       floor(s, x) +
         1.71 +
         air -
@@ -50,7 +57,7 @@ export function createMotion(scene, camera) {
       : incline - 0.068 + 0.17 * power * (incline + p.tilt) - power * dip - glancePitch;
     const roll =
       power *
-        (-0.112 * lean +
+        (-(0.112 + 0.235 * p.wings) * lean +
           0.018 * Math.sin(0.28 * s) * speedRatio +
           0.12 * torque +
           0.057 * arc +
@@ -58,7 +65,8 @@ export function createMotion(scene, camera) {
       vibration * Math.cos(36 * t);
     // Compose world heading, local slope, body rotation and gaze in that order.
     // Quaternion composition keeps the helmet continuous through the zenith.
-    const heading = yaw + (intro ? 0.07 * Math.sin(t * 0.12) : -0.096 * lean - 0.006 * p.vx);
+    const heading =
+      yaw + (intro ? 0.07 * Math.sin(t * 0.12) : (-0.096 * lean - 0.006 * p.vx) * (1 - 0.46 * p.wings));
     camera.rotation.set(incline, heading, 0, 'YXZ');
     if (spin || flip) {
       // The rider's eyes follow an arc about the tucked shoulders.
@@ -74,17 +82,23 @@ export function createMotion(scene, camera) {
     camera.rotateZ(roll);
     camera.fov =
       (intro ? 68 : 72) +
-      power * (speedRatio * 5 + 5 * boost + 1.6 * tuck) +
+      power * (speedRatio * 5 + 7 * p.wings + 5 * boost + 1.6 * tuck) +
       Math.max(0, 1.2 - camera.aspect) * 12;
     const rear = p.cause === 'wave' || (p.rear && !p.hang);
-    hands.visible = rig.visible = !rear;
+    hands.visible = !rear;
+    rig.visible = !rear && p.wings < 0.95;
     if (rear) {
       // Look along the actual bend toward the flow.
       const back = Math.min(42, Math.max(6, s - p.wave));
       if (p.cause === 'wave') {
         camera.position.set(center(s + 12), elevation(s) + 2.4, -s - 12);
       } else camera.position.y += 0.6;
-      camera.lookAt(center(s - back), elevation(s - back) + 3.2, -s + back);
+      const cut = inside(s - back);
+      camera.lookAt(
+        center(s - back) + (cut ? mineOffset(cut, s - back) : 0),
+        elevation(s - back) + 3.2,
+        -s + back,
+      );
       camera.fov = 70;
     }
     camera.updateProjectionMatrix();
@@ -98,7 +112,7 @@ export function createMotion(scene, camera) {
       0.105 * inverted +
       0.046 * winding;
     rig.rotation.set(viewAngle, -look.x - 0.21 * lean + 0.17 * torque, -lean * 0.084 + torque * 0.11, 'YXZ');
-    const eyeHeight = 1.41 - 0.16 * tuck - 0.086 * brake - 0.08 * compress;
+    const eyeHeight = 1.41 + p.wings * 1.6 - 0.16 * tuck - 0.086 * brake - 0.08 * compress;
     const inspect = T.MathUtils.smoothstep(glancePitch, 0.12, 1.12);
     const twist = inspect * -1.6;
     // Face across the deck when leaning over the bindings. Keep the hip ends
@@ -128,6 +142,8 @@ export function createMotion(scene, camera) {
       arc,
       inverted,
       winding,
+      wings: p.wings,
+      dive: p.dive,
       aspect: camera.aspect,
       fov: camera.fov,
     });

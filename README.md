@@ -1,6 +1,6 @@
-# Emberfall 0.4 · Kaldera
+# Emberfall 0.5 · No Way Back
 
-Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
+Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.4](releases/Emberfall-0.4.html), [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
 
 ## Prvá jazda
 
@@ -27,6 +27,24 @@ V **Ako hrať** môžeš zapnúť pôvodné ovládanie z verzie 0.2. Vtedy šíp
 
 Prejazd bránou pridá 3 sekundy a 25 bodov energie. Kryštál pridá 13 bodov energie. Každých šesť kryštálov bez nárazu ti dá sekundu navyše. Náraz stojí 3 sekundy, prejazd lávou 4 sekundy.
 
+## Ktorou cestou pôjdeš?
+
+Pri prvých dvoch priepastiach rozhoduje poloha dosky vo chvíli, keď prejdeš popod tabuľu. Zvýraznená možnosť hore na obrazovke ukazuje, kam práve smeruješ. Ak prejdeš presne stredom, otvorí sa wingsuit.
+
+| Miesto | Vľavo | Vpravo |
+| --- | --- | --- |
+| 160 m · Zuby kaldery | Banský most | Let |
+| 1 040 m · Čierna štrbina | Let | Banský most |
+| 1 840 m · Bez návratu | Let | Let |
+
+Na moste ťa kryštály prevedú pomedzi debny. Pred koncom je rampa na dvojitý trik. Za prejazd dostaneš 20 bodov energie navyše.
+
+**Wingsuit sa otvorí automaticky.** Pusť turbo a leť šípkami. Doľava a doprava zatáčaš, hore stúpaš, dole klesáš. Môžeš použiť aj A/D, S na stúpanie a W na klesanie. Krátkymi stlačeniami nasmeruj malý zameriavač do kruhu. Tyrkysová farba znamená, že máš dobrý smer. Za každý ďalší kruh v sérii dostaneš o 200 bodov viac. Pri novom pokuse sa striedajú dve rozloženia kruhov.
+
+Vyhni sa skalným vežiam. Pri poslednom, oranžovom kruhu sa drž v strede a uvoľni výškové ovládanie. Čisté pristátie pridá 350 bodov a 15 bodov energie. Ak priletíš príliš ďaleko od stredu alebo s veľkou výškovou odchýlkou, hra pomôže s návratom na trať a stratíš 2 sekundy.
+
+Pri tretej priepasti sa most rozpadne. Po pristátí sa vlna zrýchli. Nechaj si turbo na posledných 200 metrov.
+
 ## Prvý trik
 
 Na voľnom úseku stlač šípku nadol. Jazdec vyskočí a spraví salto vzad. Celé salto prebehne z očí jazdca. Uvidíš oblohu, potom lávovú vlnu hore nohami a nakoniec miesto dopadu. Rukavice a doska zostávajú v zábere. Počas rotácie sa spoločne spomalia jazdec, vlna aj časomiera. Stabilný režim zachová bežné tempo a pohľad dopredu a vypne blesky.
@@ -37,16 +55,17 @@ Rampy ťa vymrštia automaticky. Po odraze skús otočku a počas nej pridaj sal
 
 ## Výzvy
 
-Skús spojiť dva triky v jednom skoku, trikrát presne pristáť počas jednej jazdy alebo dosiahnuť čas pod 1 minútu a 15 sekúnd. Každú výzvu môžeš splniť v inej úspešnej jazde. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.4 používa rovnaké úložisko rekordov ako 0.3.
+Preleť tromi kruhmi za sebou, prejdi cez oba mosty alebo dosiahni čas pod 1 minútu a 7 sekúnd. Každú výzvu môžeš splniť v inej úspešnej jazde. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.5 ukladá rekordy oddelene od predošlých verzií.
 
 ## Vývoj
 
 Použi Node.js 22 alebo novší. Spusti postupne `npm ci`, `npm test` a `npm run build`. Príkaz `npm run test:browser` potrebuje lokálny Chrome. Test prehrá jazdu pomocou klávesov so simulovaným časom, overí výsledok a uloží snímky v priečinku `artifacts`.
 
 - `src/course.js` obsahuje definíciu trate, súradnice, kolízie a pravidlá pohybu. Vzdialenosť je v metroch, bočný posun sa meria od stredu trasy.
+- `src/routes.js` určuje rázcestia, pohyb vo wingsuite, kruhy a pristátie. `src/chasm.js`, `mine.js`, `aircourse.js` a `wings.js` vykresľujú priepasti, mosty, kruhy a kombinézu.
 - `src/freestyle.js` riadi let, triky a bodovanie. `src/motion.js` riadi kameru a pohyb jazdca.
 - `src/world.js`, `surfaces.js`, `rider.js`, `deck.js`, `trails.js`, `rescue.js` a `sky.js` vytvárajú scénu, materiály, modely a panorámu.
-- `src/atmosphere.js` riadi osvetlenie, paru a sopečné blesky. Model pre staršiu externú kameru v `src/athlete.js` zostal v zdrojovom kóde pre ďalšie použitie a nie je súčasťou distribučného súboru 0.4. `src/eruption.js` vytvára lávovú vlnu a rozpadajúce sa časti trate.
+- `src/atmosphere.js` riadi osvetlenie, paru a sopečné blesky. Model pre staršiu externú kameru v `src/athlete.js` zostal v zdrojovom kóde pre ďalšie použitie a nie je súčasťou distribučného súboru 0.5. `src/eruption.js` vytvára lávovú vlnu a rozpadajúce sa časti trate.
 - `src/main.js` prepája vstupy z `src/controls.js` s hrou. `src/sound.js` syntetizuje hudbu a efekty cez Web Audio.
 - Ďalší level môže vychádzať z dát `caldera`. Pri rozšírení bude potrebné doplniť výber trate, názvy v menu, profily terénu, rozloženie kulís a označenie brán. Tie sú zatiaľ prispôsobené Kaldere.
 
