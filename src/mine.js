@@ -136,7 +136,8 @@ function bridge(scene, r, materials) {
     for (const dir of [-1, 1]) {
       const rail = dir * 4.68;
       const along = (x, h, h2, w, d, c, lit = false) => segment(a, x, h, b, x, h2, w, d, c, lit);
-      along(dir * 1.64, 0.015, 0.015, 0.115, 0.05, 0xbfb5ac);
+      along(dir * 1.64, 0.055, 0.055, 0.2, 0.15, 0xbfb5ac);
+      along(dir * 1.64, 0.144, 0.144, 0.095, 0.028, 0xffc056, true);
       along(rail, -0.4, -0.4, 0.41, 0.76, steel);
       along(rail, -2.62, -2.62, 0.24, 0.3, rust);
       along(rail, -0.5, -2.6, 0.24, 0.21, steel);
@@ -232,19 +233,29 @@ function bridge(scene, r, materials) {
     deck.frustumCulled = false;
     for (const { mesh } of batches) mesh.frustumCulled = false;
   }
-  const delta = new T.Matrix4(),
+  const identity = new T.Matrix4(),
+    delta = new T.Matrix4(),
     v = new T.Vector3();
   let last = -1;
   return (p) => {
     root.visible = p.s >= start - 230 && p.s <= abutment + 185;
-    if (!root.visible || !final) return;
-    const u = T.MathUtils.clamp((p.s - collapseAt) / 72, 0, 1);
+    if (!root.visible) return;
+    // The deck gives way just behind the rider. Each beam is attached to
+    // its original piece, so retries restore all supports as well as the road.
+    const u = final
+      ? T.MathUtils.clamp((p.s - collapseAt) / 72, 0, 1)
+      : p.bridges & (1 << r.id)
+        ? T.MathUtils.clamp(p.s - start - 5, 0, end - start + 46)
+        : 0;
     if (u === last) return;
     last = u;
     // A chain failure travels from the far span to the lip. Each half
     // separates independently, then tumbles toward the sea under gravity.
     for (const { origin, a, side, first, last, pose } of pieces) {
-      const f = T.MathUtils.clamp((u - (1 - (a - start) / 65) * 0.42 - (side > 0 ? 0.09 : 0)) * 2.2, 0, 1);
+      const f = final
+        ? T.MathUtils.clamp((u - (1 - (a - start) / 65) * 0.42 - (side > 0 ? 0.09 : 0)) * 2.2, 0, 1)
+        : T.MathUtils.clamp((u - a + start) / 40, 0, 1);
+      if (!final && f === 0 && pose.equals(identity)) continue;
       const drop = f * f;
       tmp.position.copy(origin);
       tmp.position.y -= drop * (47 + 17 * Math.cos(a));
@@ -259,7 +270,7 @@ function bridge(scene, r, materials) {
       }
     }
     geo.attributes.position.needsUpdate = true;
-    geo.computeVertexNormals();
+    if (final) geo.computeVertexNormals();
     for (const { mesh, list } of batches) {
       list.forEach(({ mat, piece }, j) => mesh.setMatrixAt(j, delta.multiplyMatrices(piece.pose, mat)));
       mesh.instanceMatrix.needsUpdate = true;

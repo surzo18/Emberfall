@@ -32,9 +32,9 @@ export const workouts = [
   ['Horný svah', summit, 0, 'Oblúky, skratky a tlaková vlna'],
   ['Prvý let', 0, 480, 'Rozjazd a voľba medzi mostom a letom'],
   ['Voľný svah', 480, 800, 'Bránky, zával a láva'],
-  ['Baňa', 740, 1360, 'Tunel a druhá priepasť'],
+  ['Baňa', 740, 1360, 'Štôlňa, let alebo most'],
   ['Les', 1360, 1920, 'Balvany a horiaci les'],
-  ['Útes a pobrežie', 1825, 2600, 'Povinný let a pristátie'],
+  ['Útes a pobrežie', 1825, 2600, 'Skok z útesu, let a pristátie'],
 ];
 export function practiceAt(s) {
   if (s < 0) return 1;

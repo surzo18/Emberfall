@@ -243,7 +243,17 @@ function makeGlove(watch) {
           cuff.setZ(j, 408);
           cuff.setY(j, cuff.getY(j) - 102);
         }
-      g.morphAttributes.position = [cuff];
+      // Flex the middle and distal phalanges around the toe edge.
+      const curled = g.attributes.position.clone();
+      for (let j = 0; j < curled.count; j++) {
+        const z = curled.getZ(j);
+        if (z >= -105) continue;
+        const y = curled.getY(j);
+        const angle = -0.68 - 0.71 * T.MathUtils.smoothstep(-z, 116, 173);
+        curled.setY(j, y * Math.cos(angle) - (z + 105) * Math.sin(angle));
+        curled.setZ(j, -105 + y * Math.sin(angle) + (z + 105) * Math.cos(angle));
+      }
+      g.morphAttributes.position = [cuff, curled];
     }
     const settings = { vertexColors: true, fog: false };
     const mat = i
@@ -257,10 +267,19 @@ function makeGlove(watch) {
 export function createRider(camera) {
   const arms = [makeGlove(true), makeGlove(false)];
   camera.add(...arms);
+  const wrist = new T.Vector3(),
+    gripOrientation = new T.Quaternion(),
+    wristBasis = new T.Matrix4();
+  const curl = new T.Quaternion().setFromEuler(new T.Euler(-0.43, -1.13, 0.14, 'YXZ'));
   const suits = arms.map((arm, i) => createWing(camera, arm, i === 0 ? -1 : 1));
   return function update(
     time,
     {
+      grab,
+      wall,
+      rail,
+      contact,
+      tumble,
       lean,
       speed,
       air,
@@ -287,7 +306,7 @@ export function createRider(camera) {
     arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       const wave = Math.sin(time * 2.7 + i * 2.3) * 0.008 + motion * Math.sin(time * 18 + i * 2.5) * 0.006;
-      const bank = (lean + 0.84 * torque) * side;
+      const bank = (lean + 0.84 * torque - 0.8 * wall + 0.38 * rail * Math.sin(time * 7)) * side;
       const depth = 0.34 + 0.01 * bank;
       const up =
         lift * 0.18 -
@@ -300,7 +319,9 @@ export function createRider(camera) {
         winding * 0.07 +
         brake * 0.065 +
         compress * 0.105 +
-        glance * 0.13;
+        glance * 0.13 +
+        rail * 0.2 +
+        tumble * 0.24;
       arm.scale.set(side * size, size, size);
       arm.position.set(
         side *
@@ -324,6 +345,16 @@ export function createRider(camera) {
         'YXZ',
       );
       arm.children[0].morphTargetInfluences[0] = wings;
+      arm.children[0].morphTargetInfluences[1] = side > 0 ? T.MathUtils.smoothstep(grab, 0.68, 0.96) : 0;
+      if (grab > 0 && side > 0) {
+        wrist.set(0.064, 0.094, 0.098).applyMatrix4(contact);
+        gripOrientation.setFromRotationMatrix(wristBasis.extractRotation(contact)).multiply(curl);
+        const reach = T.MathUtils.smoothstep(grab, 0.09, 0.94);
+        arm.position.lerp(wrist, reach);
+        arm.quaternion.slerp(gripOrientation, reach);
+        arm.scale.setScalar(T.MathUtils.lerp(size, 0.00045, reach));
+        arm.children[0].morphTargetInfluences[0] = reach;
+      }
       if (wings > 0) {
         const mix = (a, b) => a + (b - a) * wings;
         const reach = 0.46 + 0.034 * dive;

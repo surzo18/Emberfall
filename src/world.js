@@ -1,6 +1,8 @@
 import { createHazards } from './hazardArt.js';
 import { createAshCloud } from './ashcloud.js';
 import { createAirCourse } from './aircourse.js';
+import { createShaft } from './shaft.js';
+import { createBlast } from './blast.js';
 import { createMines } from './mine.js';
 import { createChasms } from './chasm.js';
 import { inside, mineOffset, openSky, shoulder } from './routes.js';
@@ -50,6 +52,12 @@ export function world(canvas, level) {
   const cloud = createAshCloud(scene, M, level);
   const hazards = createHazards(scene, M, level);
   const chasms = createChasms(scene, M, level);
+  const shaft = createShaft(scene, M),
+    blast = createBlast(scene, M, level);
+  const bounce = new T.PointLight(0xff4318, 0, 30, 1.65);
+  scene.add(bounce);
+  const dusk = new T.Color(0x302438),
+    fire = new T.Color(0xff5430);
   const mines = createMines(scene, M, level);
   const skyCourse = createAirCourse(scene, M);
   const split = (s, x) =>
@@ -661,6 +669,8 @@ export function world(canvas, level) {
     hazards(t, p);
     chasms(t, p);
     mines(t, p);
+    shaft(t, p);
+    blast(t, p, camera);
     skyCourse(t, p);
     const { x: X, y: Y } = camera.position;
     const skyOpenness = openSky(s);
@@ -684,6 +694,20 @@ export function world(canvas, level) {
     sun.intensity = blend(sun.intensity, 0.32, 1.65, 2.5);
     hemi.intensity = blend(hemi.intensity, 0.8, 1.15, 1.8);
     rim.intensity = blend(rim.intensity, 0.44, 1.2, 1.35);
+    const black = ease(1550, 1695) * (1 - ease(1800, 1860));
+    const flare = ease(1810, 1870) * (1 - ease(1950, 2180));
+    const dim = p.secret
+      ? 0.72 * ease(1040, 1080) * (1 - ease(1310, 1360))
+      : black * (p.stable ? 0.42 : 0.72);
+    scene.fog.color.lerp(dusk, dim).lerp(fire, 0.48 * flare);
+    scene.fog.density += dim * 0.005;
+    sun.intensity = sun.intensity * (1 - dim) + flare * 2;
+    hemi.intensity *= 1 - 0.76 * dim;
+    rim.intensity += flare * 0.8;
+    const heat = level.rivers.find((r) => Math.abs(s - r) < 26);
+    const zone = heat !== undefined ? 1 - Math.abs(heat - s) / 26 : 0;
+    bounce.position.set(X + 2, Y + 1, heat !== undefined ? -heat : -s - 4);
+    bounce.intensity = (zone * 135 + dim * 33 + flare * 52) * (1 + 0.08 * Math.sin(t * 21));
     embers.visible = shore < 0.9;
     for (const region of regions) region(t, p, camera);
     sky(t, camera, Math.max(0, s / level.length), flash);

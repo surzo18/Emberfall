@@ -1,7 +1,8 @@
+import { freshLines, wallRise, shaftOffset, rideLines, incidents } from './lines.js';
 import { summit, ridge, drop, relief, slides, cuts, workouts } from './highland.js';
 import { spill, recover, seismic, cut } from './powder.js';
 import { freshHazards, updateHazards } from './hazards.js';
-import { reward, freshFlow, updateFlow, charge, breakFlow } from './flow.js';
+import { crash, reward, freshFlow, updateFlow, charge, breakFlow } from './flow.js';
 import { carve } from './carve.js';
 import {
   lastLanding,
@@ -73,7 +74,7 @@ export const caldera = {
     [774, 0],
     [1479, 1],
     [1667, -3],
-    [2410, 1],
+    [2410, 4.65],
   ],
   caches: [
     [15, 1],
@@ -116,6 +117,7 @@ export function hillside(s) {
 export const floor = (s, x) =>
   elevation(s) +
   relief(s, x) +
+  wallRise(s, x) +
   hillside(s) *
     (0.0065 * Math.min(x * x, 32 ** 2) +
       0.55 * smooth((Math.abs(x) - 9.5) / 9) * Math.sin(s * 0.107 + x * 0.27) +
@@ -161,6 +163,7 @@ export function objects(level, variant = 0) {
 export function fresh(level = caldera, variant = 0) {
   return {
     ...freshStyle(),
+    ...freshLines(),
     ...freshFlow(),
     ...freshHazards(),
     variant,
@@ -267,6 +270,7 @@ export function step(p, k, dt, emit = () => {}) {
   p.hit = Math.max(0, p.hit - dt);
   p.shake = Math.max(0, p.shake - dt * 3);
   suspension(p, dt, k.glance);
+  p.crouch += (Number(p.committed && p.s < 1920 && !p.hang) - p.crouch) * (1 - Math.exp(-dt * 13));
   if (p.gliding) {
     if (p.hang) {
       if (fly(p, { jump: k.jump }, dt, emit)) land(p, emit);
@@ -296,25 +300,51 @@ export function step(p, k, dt, emit = () => {}) {
   if (p.status !== 'ride') return;
   p.s += p.speed * dt * Math.cos(p.turn);
   p.progress = Math.min(1, (p.s - p.from) / (p.to - p.from));
+  rideLines(p, k, dt, prev, emit);
+  if (prev < 1920 && p.s >= collapseAt && (k.jump || k.trick || p.hang) && !p.spill) p.committed = true;
   if (prev < collapseAt && p.s >= collapseAt) {
     emit('collapse');
     p.shake = Math.max(0.56, p.shake);
   }
   p.tilt += (Math.atan(slope) - p.tilt) * (1 - Math.exp(-dt * 5));
   if (p.rift) {
-    p.offset = mineOffset(p.rift, p.s);
+    p.offset = p.secret ? shaftOffset(p.s) : mineOffset(p.rift, p.s);
     if (p.s >= p.rift.end) {
       p.x += p.offset;
       p.x = Math.max(-8.85, Math.min(8.85, p.x));
       p.offset = 0;
       p.rift = null;
       p.energy = Math.min(100, p.energy + 20);
-      emit('mineExit');
-      if (p.cells - p.mineCells >= 10 && p.minePenalty === p.penalty) reward(p, emit);
+      if (p.secret) {
+        p.secret = false;
+        p.rideLift = 0;
+        p.cleanShaft = p.shaftHits === 0;
+        if (p.cleanShaft) {
+          p.score += 1200;
+          p.precision += 5;
+          charge(p, 45, emit);
+        }
+        emit('shaftExit');
+      } else {
+        emit('mineExit');
+        if (p.cells - p.mineCells >= 10 && p.minePenalty === p.penalty) reward(p, emit);
+      }
     }
   } else {
     const r = inside(p.s);
     if (r && prev < r.start) {
+      if (p.training && p.to === r.start) {
+        finish(p, emit);
+        return;
+      }
+      if (r.final && !p.committed) {
+        crash(p, 'drop', emit);
+        return;
+      }
+      if (r.final && !p.hang) {
+        launch(p, false);
+        emit('jump');
+      }
       p.spill = p.tumble = p.turn = p.slideTime = p.drift = 0;
       enter(p, r, emit);
       if (p.gliding) {
@@ -325,6 +355,7 @@ export function step(p, k, dt, emit = () => {}) {
   }
 
   seismic(p, prev, hit, emit);
+  incidents(p, prev, hit, emit);
   const wantsTrick = k.trick && Object.hasOwn(moves, k.trick);
   const lip =
     !p.hang &&
@@ -333,7 +364,11 @@ export function step(p, k, dt, emit = () => {}) {
     p.items.find(
       (o) => o.kind === 'ramp' && !o.done && o.s - p.s >= 0 && o.s - p.s <= 6 && Math.abs(o.x - p.x) < o.r,
     );
-  const takeoff = (k.jump || wantsTrick) && !p.hang && !p.spill;
+  // Accept a jump throughout the warning. A rider who reacts immediately
+  // crouches until the take-off point instead of landing before the cliff.
+  const finalApproach = p.s >= collapseAt && p.s < 1920;
+  const launchNow = finalApproach && p.committed && 1920 - p.s <= 0.45 * p.speed;
+  const takeoff = (finalApproach ? launchNow : k.jump || wantsTrick) && !p.hang && !p.spill;
   function ramp(o) {
     launch(p, true);
     p.speed = Math.min(49 + 8 * p.flowPower, p.speed + 4);
@@ -358,7 +393,9 @@ export function step(p, k, dt, emit = () => {}) {
     const tumble =
       !p.rift &&
       !p.hang &&
-      (o.kind === 'slide' || (o.kind === 'rock' && p.speed > 36 && Math.abs(p.x - o.x) < o.r * 0.7));
+      (o.kind === 'slide' ||
+        o.kind === 'wreck' ||
+        (o.kind === 'rock' && p.speed > 36 && Math.abs(p.x - o.x) < o.r * 0.7));
     if (tumble) spill(p, Math.sign(p.x - o.x) || Math.sign(p.x), emit);
     else p.speed = 11;
     p.lean *= 0.45;
@@ -373,7 +410,7 @@ export function step(p, k, dt, emit = () => {}) {
     if (d > 105) break;
     if (o.done || o.s < p.from || o.s >= p.to) continue;
     const dx = Math.abs(o.x - p.x);
-    if ((inside(o.s) ?? null) !== p.rift) continue;
+    if (p.secret || (inside(o.s) ?? null) !== p.rift) continue;
     const central = Math.abs(p.x) <= p.level.width / 2;
     if (o.kind === 'bomb' && !o.warned && d < Math.max(50, p.speed * 2.7)) {
       o.warned = true;

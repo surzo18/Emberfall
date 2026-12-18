@@ -11,6 +11,9 @@ export const moves = {
 export const perfectWindow = 0.205;
 export function resetAir() {
   return {
+    grab: 0,
+    grabHold: 0,
+    grabbed: false,
     flight: 0,
     hang: 0,
     airLeft: 0,
@@ -59,6 +62,18 @@ export function fly(p, k, dt, emit) {
     if (!p.trick) begin(p, k.trick, emit);
     else if (!p.next && (p.hang > 1 || p.spinTime > moves[p.trick].duration * 0.4)) p.next = k.trick;
   }
+  const grip = k.grip && !p.spoiled && p.flight >= 0.1 && p.airLeft > 0.18;
+  p.grab += (Number(!!grip) - p.grab) * (1 - Math.exp(-dt * 18));
+  if (grip && !p.grabbed) {
+    p.grabHold += dt;
+    if (p.grabHold >= 0.23) {
+      p.grabbed = true;
+      // Holding after a launch is intentional, unlike an early tap.
+      if (p.brace === false) p.brace = null;
+      p.pot += 250;
+      emit('grab');
+    }
+  } else if (!grip) p.grabHold = 0;
   if (k.jump && p.flight > 0.09 && p.brace === null) p.brace = p.airLeft <= perfectWindow;
   const delta = Math.min(p.airLeft, dt);
   p.flight += delta;
@@ -101,7 +116,8 @@ export function land(p, emit) {
       emit('bail');
     }
   } else {
-    const count = p.combo.length;
+    if (p.grabbed) p.grabs++;
+    const count = p.combo.length + Number(p.grabbed);
     const points = (p.pot + (perfect ? 150 : 0)) * (1 + Math.min(3, p.styleStreak) * 0.25);
     p.score += Math.round(points);
     if (count) {
@@ -119,7 +135,14 @@ export function land(p, emit) {
     if (perfect || count) emit(perfect ? 'perfect' : 'trick', null, Math.round(points));
   }
   if (!failed)
-    charge(p, p.combo.length * 29 + (perfect ? 23 : 0) + (p.overLava && p.combo.length ? 32 : 0), emit);
+    charge(
+      p,
+      Number(p.grabbed) * 18 +
+        p.combo.length * 29 +
+        (perfect ? 23 : 0) +
+        (p.overLava && p.combo.length ? 32 : 0),
+      emit,
+    );
   p.overLava = false;
   Object.assign(p, resetAir());
 }

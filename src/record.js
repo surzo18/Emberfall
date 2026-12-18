@@ -2,6 +2,9 @@ import { resultTime } from './flow.js';
 import { rotation } from './freestyle.js';
 import { floor } from './course.js';
 
+export const goldRun = (p) =>
+  p.status === 'win' && !p.training && p.cleanShaft === true && p.grabs > 0 && p.grinds > 0 && p.walls > 0;
+
 export function rank(p) {
   if (p.training || p.status !== 'win') return null;
   const time = resultTime(p);
@@ -23,7 +26,7 @@ export function capture(track, p) {
       p.elapsed,
       p.s,
       p.x + p.offset,
-      floor(p.s, p.x) + p.air,
+      floor(p.s, p.x) + p.air + p.rideLift,
       p.lean,
       p.wings,
       spin,

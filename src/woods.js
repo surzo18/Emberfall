@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { front } from './blast.js';
 import { center, floor } from './course.js';
 import { paint, random } from './surfaces.js';
 
@@ -220,7 +221,7 @@ export function createWoods(scene, M, level) {
   const log = new T.CylinderGeometry(0.7, 1, 1, 8);
   const burnt = new T.MeshStandardMaterial({ color: 0x392327, roughness: 0.89, flatShading: true });
   const coal = new T.IcosahedronGeometry(1, 0);
-  const collapseStations = [1440, 1810];
+  const collapseStations = [1440, 1810, 1829, 1844, 1851, 1861, 1877, 1882, 1895, 1906, 1915];
   const chunks = [];
   const tmp = new T.Object3D();
   for (let start = 1360; start < 1920; start += 80) {
@@ -332,7 +333,7 @@ export function createWoods(scene, M, level) {
     surface(pos, uv, indexes, 'spray', params, 4, fire);
   }
   const falling = collapseStations.map((s, i) => {
-    const side = i ? 1 : -1;
+    const side = i % 2 ? 1 : -1;
     const pivot = new T.Group();
     const x = side * (half + 4.4);
     pivot.position.set(center(s) + x, floor(s, side * half) + 1, -s);
@@ -351,6 +352,13 @@ export function createWoods(scene, M, level) {
       const d = s - p.s;
       pivot.visible = d < 170 && d > -166;
       if (!pivot.visible) continue;
+      if (s > 1810) {
+        // The pressure front snaps these trees away from the driving line.
+        const age = front(p.s) - s;
+        const tilt = 0.19 * smooth(age, 0, 15) + 1.16 * smooth(age, 9, 92);
+        pivot.rotation.set(-tilt * (0.68 + 0.21 * cos(s)), 0.12 * sin(s), -side * (tilt * 0.73 + 0.04));
+        continue;
+      }
       // The crown first sweeps overhead, then hits the ground behind the rider.
       const tilt = 0.095 + 0.66 * smooth(-d, -89, 0) + 0.82 * smooth(-d, 3, 29);
       pivot.rotation.set(0.02, 0, side * tilt);

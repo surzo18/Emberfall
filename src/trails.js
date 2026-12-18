@@ -175,7 +175,13 @@ export function createTrails(scene, camera) {
       p.gliding ? 0 : 1 - T.MathUtils.smoothstep(p.air, 0, 0.32),
       p.stable ? 0.22 : 1,
     );
-    focus.set(p.flowPower ?? 0, p.slip ?? 0, p.balance ?? 0);
+    const grind = p.rail || 0;
+    const scrape = Math.max(
+      0.8 * Math.abs(p.wall || 0),
+      p.edge || 0,
+      Math.max(0, 1 - 4 * (p.elapsed - crash)),
+    );
+    focus.set(p.flowPower ?? 0, Math.max(p.slip, grind, scrape), Math.max(p.balance, grind, scrape));
     impact.set(p.elapsed - (p.touchdown ?? -10), p.elapsed - crash, p.compress ?? 0, t);
   };
 }

@@ -16,9 +16,9 @@ function tick(p, k = {}, ticks = 12, emit) {
     k.trick = null;
   }
 }
-test('all four eruption layouts, four forks and both upper lines reach rescue', () => {
+test('all four eruption layouts, six routes and both upper lines reach rescue', () => {
   for (let layout = 0; layout < 4; layout++)
-    for (let route = 0; route < 4; route++)
+    for (let route = 0; route < 6; route++)
       for (let line = 0; line < 2; line++) {
         const p = start(layout);
         let warned = 0,
@@ -32,6 +32,7 @@ test('all four eruption layouts, four forks and both upper lines reach rescue', 
         assert.equal(p.status, 'win', [layout, route, line, p.cause].join('/'));
         assert.equal(warned, 3);
         assert.ok(close > 0);
+        assert.equal(p.cleanShaft, route >= 4);
         assert.equal(p.lines, line ? 3 : 0);
         assert.equal(p.landed, line ? 0 : 1);
         assert.equal(p.ringCount, 5 * p.flights);

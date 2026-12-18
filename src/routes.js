@@ -15,7 +15,8 @@ export const shoulder = (s) => 19 * smooth((s - 480) / 78) * smooth((800 - s) / 
 export const inside = (s) => rifts.find((r) => s >= r.start && s < r.end);
 export function mineOffset(r, s) {
   const u = Math.max(0, Math.min(1, (s - r.start) / (r.end - r.start)));
-  return r.side * (4.75 + 22 * Math.sin(Math.PI * u) ** 2);
+  const clearance = r.id === 1 ? 2.45 * smooth((r.start + 50 - s) / 45) : 0;
+  return r.side * (4.75 + clearance + 22 * Math.sin(Math.PI * u) ** 2);
 }
 export function approach(s) {
   return rifts.find((r) => s < r.start && r.start - s < 99);
@@ -102,18 +103,27 @@ export function freshRoutes(variant = 0) {
     ringBest: 0,
     flights: 0,
     mines: 0,
+    bridges: 0,
     choices: [],
     offset: 0,
     entryHeight: 0,
     flightX: 0,
   };
 }
+export const inShaft = (r, x) => r.id === 1 && Math.abs(x) <= 2.25;
 export function enter(p, r, emit) {
   p.rift = r;
+  if (inShaft(r, p.x)) {
+    p.secret = true;
+    p.choices.push('Štôlňa');
+    emit('shaft');
+    return;
+  }
   p.gliding = r.final || p.x * r.side <= 0;
   p.choices.push(p.gliding ? 'Let' : 'Baňa');
   if (!p.gliding) {
     p.mines++;
+    p.bridges |= 1 << r.id;
     p.mineCells = p.cells;
     p.minePenalty = p.penalty;
     p.offset = mineOffset(r, p.s);

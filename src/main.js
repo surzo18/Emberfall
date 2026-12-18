@@ -1,6 +1,8 @@
+import { shaft } from './lines.js';
+import { inShaft } from './routes.js';
 import { workouts, practiceAt, summit } from './highland.js';
 import { localCue, nearbyThreat } from './guidance.js';
-import { capture, replay, rank, gearLevel, validRecord } from './record.js';
+import { goldRun, capture, replay, rank, gearLevel, validRecord } from './record.js';
 import { duration, resultTime } from './flow.js';
 import { approach, arch, collapseAt, lastLanding } from './routes.js';
 import { action, controls } from './controls.js';
@@ -37,6 +39,7 @@ const goals = [
   ['2× FLOW', (p) => p.bursts >= 2],
   ['Oba mosty', (p) => p.mines === 2],
   ['Čas pod 1:20', (p) => resultTime(p) < 80],
+  ['Zlatá žila', goldRun],
 ];
 const points = (n) => n.toLocaleString('sk-SK');
 let path = [],
@@ -46,8 +49,9 @@ let path = [],
   ace = false,
   unlocked = 0,
   kit = 0;
-const kits = ['Magma', 'Ľadovec', 'Polárna žiara'];
-const records = 'emberfall-08-' + caldera.id;
+const kits = ['Magma', 'Ľadovec', 'Polárna žiara', 'Zlatá žila'];
+const owns = (i) => (i === 3 ? !!(medals & 8) : i <= unlocked);
+const records = 'emberfall-09-' + caldera.id;
 try {
   let savedRun;
   try {
@@ -65,13 +69,13 @@ try {
   run = Number(localStorage.getItem(records + '-next')) & 3;
   const earned = Number(localStorage.getItem(records + '-earned'));
   unlocked = earned === 2 ? 2 : best || earned === 1 ? 1 : 0;
+  medals = Number(localStorage.getItem(records + '-medals')) || 0;
   const chosen = Number(localStorage.getItem(records + '-kit'));
-  if (Number.isInteger(chosen) && chosen >= 0 && chosen <= unlocked) kit = chosen;
+  if (Number.isInteger(chosen) && chosen >= 0 && owns(chosen)) kit = chosen;
   styleBest = Number(localStorage.getItem(records + '-style')) || 0;
   const saved = localStorage.getItem('ef-camera-04');
   if (Object.hasOwn(cameras, saved)) cameraMode = saved;
   classic = localStorage.getItem('ef-classic') === 'true';
-  medals = Number(localStorage.getItem(records + '-medals')) || 0;
 } catch {}
 const format = (t) =>
   Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '.' + (Math.floor(t * 10) % 10);
@@ -127,12 +131,20 @@ function updateGear() {
     recordPath ? 'Porovnaj tempo so svojou najlepšou jazdou.' : 'Duch sa objaví po prvom úspešnom zjazde.',
   );
   for (const [i, el] of [...$('kits').children].entries()) {
-    el.disabled = i > unlocked;
+    el.disabled = !owns(i);
     el.setAttribute('aria-pressed', String(i === kit));
     el.querySelector('small').textContent =
-      i === kit ? 'Vybrané' : i <= unlocked ? 'Vybrať' : i === 1 ? 'Dokonči zjazd' : '2 erupcie a A alebo S';
+      i === kit
+        ? 'Vybrané'
+        : owns(i)
+          ? 'Vybrať'
+          : i === 3
+            ? 'Splň výzvu v jednej jazde'
+            : i === 1
+              ? 'Dokonči zjazd'
+              : '2 erupcie a A alebo S';
     el.onclick = () => {
-      if (i > unlocked) return;
+      if (!owns(i)) return;
       p.kit = kit = i;
       try {
         localStorage.setItem(records + '-kit', String(i));
@@ -193,6 +205,7 @@ function release() {
   look.x = look.y = 0;
 }
 function failureTip(p) {
+  if (p.cause === 'drop') return 'Keď sa posledný most začne rúcať, skoč klávesom Enter alebo medzerníkom.';
   if (p.cause === 'spire') return 'Druhý náraz do skaly. Šípkami mier do stredu kruhu.';
   if (p.cause === 'cliff')
     return p.missReason === 'wide'
@@ -205,6 +218,7 @@ function change(status) {
   if (status === 'ride') return;
   release();
   const race = !p.training;
+  const hadGold = owns(3);
   showGoals(race && status === 'win');
   $('switchRun').hidden = !race || status === 'pause';
   show('switchRun', 'Iná erupcia ›');
@@ -213,7 +227,7 @@ function change(status) {
   if (!$('trainHere').hidden) show('trainHere', 'Trénovať · ' + workouts[practiceAt(p.s)][0]);
   sound.update({ active: false });
   if (status === 'ready') {
-    show('level', 'ERUPCIA 0' + (run + 1) + '   /   KALDERA');
+    show('level', 'ŽIVÁ HORA   /   ERUPCIA 0' + (run + 1) + '   /   KALDERA');
     show('record', bestText());
     return;
   }
@@ -259,10 +273,9 @@ function change(status) {
       localStorage.setItem(records + '-next', String((run + 1) % 4));
     } catch {}
   }
-  show(
-    'earned',
-    before === unlocked ? '' : 'Odomknutá výbava  ·  ' + kits.slice(before + 1, unlocked + 1).join(' + '),
-  );
+  const gained = kits.slice(before + 1, unlocked + 1);
+  if (!hadGold && owns(3)) gained.push(kits[3]);
+  show('earned', gained.length ? 'Odomknutá výbava  ·  ' + gained.join(' + ') : '');
   if (unlocked !== before)
     try {
       localStorage.setItem(records + '-earned', String(unlocked));
@@ -290,6 +303,10 @@ function change(status) {
       p.bursts +
       '   ·   Triky ' +
       p.landed +
+      (p.cleanShaft ? '   ·   Čistá štôlňa' : '') +
+      (p.grabs ? '   ·   Grab ×' + p.grabs : '') +
+      (p.grinds ? '   ·   Grind ×' + p.grinds : '') +
+      (p.walls ? '   ·   Wallride ×' + p.walls : '') +
       (p.drifts ? '   ·   Drifty ' + p.drifts : '') +
       (p.lines ? '   ·   Skratky ' + p.lines + '/3' : '') +
       '   ·   Kruhy ' +
@@ -303,6 +320,7 @@ function change(status) {
     time: ['ČAS VYPRŠAL', 'Nestihol si!', 'Každá brána pridá tri sekundy.'],
     edge: ['MIMO TRATE', 'Pád!', 'Pri varovaní pusť smer alebo pribrzdi.'],
     spire: ['DRUHÝ NÁRAZ', 'Pád!', 'Leť šípkami. Tyrkysový zameriavač znamená dobrý smer.'],
+    drop: ['ZRÚTENÝ MOST', 'Priepasť!', failureTip(p)],
     cliff: ['MINUL SI TRAŤ', 'Pád!', failureTip(p)],
   }[p.cause];
   show(
@@ -481,7 +499,7 @@ function toast(text, sec = 1.1, tint = '#94fffc') {
 }
 function emit(name, o, value) {
   const pan =
-    name === 'crack' || name === 'quake'
+    name === 'shutter' || name === 'crack' || name === 'quake'
       ? (o?.side || 0) * 0.8
       : name === 'spill'
         ? p.spillSide * 0.7
@@ -494,7 +512,13 @@ function emit(name, o, value) {
               : name === 'spin' || name === 'edge'
                 ? value
                 : 0;
-  if (name !== 'lose' || !['spire', 'edge', 'cliff'].includes(p.cause)) sound.play(name, pan, p.ringStreak);
+  if (name !== 'lose' || !['spire', 'edge', 'cliff', 'drop'].includes(p.cause))
+    sound.play(name, pan, p.ringStreak);
+  if (name === 'wall') toast('Wallride   +450 b.');
+  if (name === 'grind') toast('Grind   +300 b.');
+  if (name === 'shaft') toast('Štôlňa   •   Prejdi bez nárazu', 1.25, '#ffb295');
+  if (name === 'shaftExit')
+    toast(p.cleanShaft ? 'Čistá štôlňa   ·   −5 s   +1 200 b.' : 'Von zo štôlne   +20 ϟ', 1.7);
   if (name === 'line') toast('Skratka ' + p.lines + ' / 3  ·  −1 s', 1.22, '#fff093');
   if (name === 'drift') toast('Drift   +175 b.', 0.85);
   if (name === 'recover') toast('Späť na doske   +12 ϟ', 0.88);
@@ -503,7 +527,10 @@ function emit(name, o, value) {
   if (name === 'precision') toast('Presnosť   •   −2 s z výsledku', 1.3, '#fff2a1');
   if (name === 'flow') toast('FLOW   •   4 s', 0.93, '#fff2a1');
   if (name === 'skim') toast(value ? 'Nízky let   +250 b.' : 'Tesne nad lávou', 0.85, '#ffe491');
-  if (name === 'collapse') flash = 0;
+  if (name === 'collapse') {
+    flash = 0;
+    sound.play('quake');
+  }
   if (name === 'mine') toast('Baňa   •   Získaj 10 kryštálov', 1.25, '#ffc386');
   if (name === 'mineExit') toast('Most za tebou   +20 ϟ', 0.95);
   if (name === 'spread') {
@@ -519,7 +546,12 @@ function emit(name, o, value) {
   if (name === 'rough') toast('Tvrdé pristátie   −2 s', 1.05, '#ff9878');
   if (name === 'trick' || name === 'perfect')
     toast(
-      (name === 'perfect' ? 'Presný dopad' : p.combo.map((key) => moves[key].label).join(' + ')) +
+      (name === 'perfect'
+        ? 'Presný dopad'
+        : p.combo
+            .map((key) => moves[key].label)
+            .concat(p.grabbed ? ['Grab'] : [])
+            .join(' + ')) +
         '  +' +
         points(value) +
         ' b.',
@@ -529,17 +561,21 @@ function emit(name, o, value) {
   if (name === 'near') toast('Tesne!   +100 b.', 0.72);
   if (name === 'hit')
     toast(
-      (o.kind === 'slide'
-        ? 'Zával'
-        : o.kind === 'jet'
-          ? 'Gejzír'
-          : o.kind === 'roller'
-            ? 'Balvan'
-            : o.kind === 'river'
-              ? 'Láva'
-              : o.kind === 'break'
-                ? 'Prepad'
-                : 'Náraz') +
+      (o.kind === 'wreck'
+        ? 'Vrak'
+        : o.kind === 'girder'
+          ? 'Mreža'
+          : o.kind === 'slide'
+            ? 'Zával'
+            : o.kind === 'jet'
+              ? 'Gejzír'
+              : o.kind === 'roller'
+                ? 'Balvan'
+                : o.kind === 'river'
+                  ? 'Láva'
+                  : o.kind === 'break'
+                    ? 'Prepad'
+                    : 'Náraz') +
         '  −' +
         value +
         ' s',
@@ -557,19 +593,29 @@ function emit(name, o, value) {
 const transmissions = [
   [-615, -548, 'Stratili sme stroj. Mier na pobrežie!'],
   [-548, -477, 'Tyrkysové brány na bokoch skrátia výsledný čas.'],
+  [-476, -390, 'Na strmých bokoch udržíš wallride.'],
   [-318, -219, 'Na drift podrž brzdu a smer. Potom brzdu pusť.'],
+  [-218, -136, 'Podrž skok vo vzduchu a chyť dosku.'],
   [60, 155, 'Po odraze leť šípkami. Hore stúpaš, dole klesáš.'],
   [475, 556, 'Prejdi bočnými bránkami a nabi FLOW.'],
   [747, 832, 'Pozor, baňa sa rúca!'],
+  [947, 1037, 'Štôlňa je otvorená! Čistý prejazd ti ušetrí 5 s.'],
   [1360, 1450, 'Les je v plameňoch. Drž smer!'],
-  [1815, 1940, 'Letíš automaticky. Šípky riadia smer aj výšku.'],
+  [1815, 1918, 'Útes sa láme. Na výzvu skoč!'],
   [2490, 2600, 'Vidíme ťa. Pristávacia plošina je voľná.'],
 ];
 function hud(dt) {
   const cue = !p.free && transmissions.find(([a, b]) => p.s >= a && p.s < b);
   if (cue && cue !== p.radio) sound.play('radio');
   p.radio = cue;
-  show('radio', cue && !p.trick && !p.rear ? cue[2] : '');
+  show(
+    'radio',
+    p.rift && !p.gliding && !p.secret && !p.rear && p.s - p.rift.start < 62
+      ? 'Pusť smer na zlatej koľajnici. Pred debnou zahni.'
+      : cue && !p.trick && !p.rear && !p.grabbed && (!p.committed || p.s >= 1920)
+        ? cue[2]
+        : '',
+  );
   if (!p.training && ghostOn && recordPath && p.status === 'ride') {
     const { gap, pose } = replay(recordPath, p);
     p.ghost = pose;
@@ -614,11 +660,13 @@ function hud(dt) {
         ? '×' + (1 + streak * 0.25).toLocaleString('sk-SK')
         : '',
   );
-  $('flight').hidden = !p.hang || p.spoiled;
+  $('hud').classList.toggle('grabbing', p.grab > 0.08 || p.grabbed);
+  $('flight').hidden = !p.hang || p.spoiled || p.gliding || (p.committed && p.s < 1920);
   if (p.hang && !p.spoiled) {
     const names = p.combo.map((key) => moves[key].label);
     if (p.trick) names.push(moves[p.trick].label);
     if (p.next) names.push(moves[p.next].label);
+    if (p.grabbed) names.push('Grab +250');
     show('trickname', names.join(' + ') || (p.hang > 1 ? 'Rampa' : 'Skok'));
     $('zone').style.width = (100 * perfectWindow) / p.hang + '%';
     $('cursor').style.left = (100 * p.flight) / p.hang + '%';
@@ -628,45 +676,61 @@ function hud(dt) {
       'cue',
       p.brace === true
         ? 'Pripravený'
-        : p.brace === false
-          ? 'Priskoro'
-          : ready
-            ? landKey + '   •   DOPAD!'
-            : p.hang > 1 &&
-                p.trick &&
-                !p.next &&
-                !p.combo.length &&
-                p.airLeft + p.spinTime - moves[p.trick].duration >= 0.59
-              ? 'PRIDAJ DRUHÝ TRIK'
-              : p.airLeft > 0.5 && !p.trick && !p.combo.length
-                ? touch
-                  ? '360°   /   SALTO'
-                  : classic
-                    ? 'Q E  •  OTOČKA    /    X C  •  SALTO'
-                    : '← →  OTOČKA    /    ↓ ↑  SALTO'
-                : landKey + '   •   DOPAD',
+        : p.grabHold > 0 && !p.grabbed
+          ? 'DRŽ   •   GRAB'
+          : p.grabbed && p.grabHold > 0 && !ready
+            ? 'PUSŤ A PRIPRAV SA NA DOPAD'
+            : p.brace === false
+              ? 'Priskoro'
+              : ready
+                ? landKey + '   •   DOPAD!'
+                : p.hang > 1 &&
+                    p.trick &&
+                    !p.next &&
+                    !p.combo.length &&
+                    p.airLeft + p.spinTime - moves[p.trick].duration >= 0.59
+                  ? 'PRIDAJ DRUHÝ TRIK'
+                  : p.airLeft > 0.5 && !p.trick && !p.combo.length
+                    ? touch
+                      ? '360°   /   SALTO'
+                      : classic
+                        ? 'Q E  •  OTOČKA    /    X C  •  SALTO'
+                        : '← →  OTOČKA    /    ↓ ↑  SALTO'
+                    : landKey + '   •   DOPAD',
     );
     $('flight').classList.toggle('perfect', p.brace === true || (ready && p.brace === null));
   }
   show('clock', format(Math.max(0, p.remaining)));
   $('clock').style.color = p.remaining < 12 ? '#ff6431' : '';
-  show('stage', p.rift ? (p.gliding ? p.rift.name : 'Banský most') : sectionAt(p.s));
+  show('stage', p.rift ? (p.gliding ? p.rift.name : p.secret ? 'Štôlňa' : 'Banský most') : sectionAt(p.s));
   show('distance', Math.max(0, Math.ceil(p.to - p.s)) + (p.training ? ' m do konca' : ' m do cieľa'));
   if (p.training) show('stage', p.free ? 'Voľná jazda' : 'Tréning · ' + sectionAt(p.s));
   show(
     'slideCue',
-    p.drift > 0.4 && !p.spill && !p.hang
-      ? p.slideTime >= 0.34 && p.slideTime < 1.6
-        ? 'DRIFT   ·   PUSŤ BRZDU'
-        : 'DRIFT'
-      : '',
+    p.railRun > 2
+      ? 'GRIND   ·   ' + Math.floor(p.railRun) + ' m'
+      : p.bankRun > 2
+        ? 'WALLRIDE   ·   ' + Math.floor(p.bankRun) + ' m'
+        : p.drift > 0.4 && !p.spill && !p.hang
+          ? p.slideTime >= 0.34 && p.slideTime < 1.6
+            ? 'DRIFT   ·   PUSŤ BRZDU'
+            : 'DRIFT'
+          : '',
   );
   $('fill').style.width = p.progress * 100 + '%';
   show('speed', String(Math.round(p.speed * 3.6)));
   $('charge').style.width = p.energy + '%';
   show(
     'count',
-    p.gliding ? '◎ ' + p.ringCount : p.rift ? '◆ ' + (p.cells - p.mineCells) + ' / 12' : '◆ ' + p.cells,
+    p.gliding
+      ? '◎ ' + p.ringCount
+      : p.secret
+        ? p.shaftHits
+          ? 'NÁRAZ'
+          : '−5 s'
+        : p.rift
+          ? '◆ ' + (p.cells - p.mineCells) + ' / 12'
+          : '◆ ' + p.cells,
   );
   show('powerLabel', p.gliding ? (touch ? 'WINGSUIT' : 'ŠÍPKY') : 'ϟ TURBO');
 
@@ -711,8 +775,17 @@ function hud(dt) {
   if (p.balance > 0.28 && !p.gliding) warning = p.x > 0 ? '←   Od okraja!' : 'Od okraja!   →';
   const fork = approach(p.s);
   $('fork').hidden = !fork || fork.final || p.rear || !!p.trick;
+  $('middleRoute').hidden = fork?.id !== 1;
+  const centre = fork && inShaft(fork, p.x);
+  $('middleRoute').classList.toggle('chosen', !!centre);
   if (fork && !p.rear) {
-    if (fork.final) warning = p.s < collapseAt ? 'Posledný most' : 'Most padá!   •   Let';
+    if (fork.final)
+      warning =
+        p.s < collapseAt
+          ? 'Priprav sa na skok'
+          : p.committed
+            ? 'Odraz   •   Leť šípkami'
+            : (touch ? '↑' : 'ENTER') + '   •   SKOČ!';
     else
       for (const side of [-1, 1]) {
         const id = side < 0 ? 'leftRoute' : 'rightRoute';
@@ -724,7 +797,7 @@ function hud(dt) {
             (side > 0 ? (touch ? '  ›' : '   D') : ''),
         );
         $(id).classList.toggle('mine', mine);
-        $(id).classList.toggle('chosen', mine === p.x * fork.side > 0);
+        $(id).classList.toggle('chosen', !centre && mine === p.x * fork.side > 0);
       }
   }
   if (p.gliding) {
@@ -749,9 +822,15 @@ function hud(dt) {
   $('warning').classList.toggle('collapse', !!fork?.final);
   const cueText = localCue(p, touch);
   if (cueText && (!avoid || p.spill || cueText.startsWith('Zával'))) warning = cueText;
+  if (!p.free && !p.rear && !p.spill && p.s >= -501 && p.s < -419)
+    warning = p.pattern & 1 ? 'Vrak vľavo' : 'Vrak vpravo';
+  if (p.secret && !p.rear) {
+    const gate = shaft.find((o) => o.s >= p.s);
+    warning = gate && gate.s - p.s < 68 ? (gate.side === 1 ? '←   Doľava' : 'Doprava   →') : '';
+  }
   if (p.spill) flash = 0;
   show('warning', warning);
-  $('warning').classList.toggle('now', now);
+  $('warning').classList.toggle('now', now || !!(fork?.final && p.s >= collapseAt && !p.committed));
 }
 function tick(t) {
   if ((p.status === 'ready' || p.status === 'win' || p.status === 'lose') && t - stamp < 30) {
@@ -762,7 +841,12 @@ function tick(t) {
   stamp = t;
   let simTime = dt;
   if (p.status === 'ride') {
-    const k = { ...controls(held, classic, p.gliding), jump, trick };
+    const k = {
+      ...controls(held, classic, p.gliding),
+      grip: held.has('Space') || held.has('Enter') || held.has('NumpadEnter'),
+      jump,
+      trick,
+    };
     simTime = 0;
     const n = Math.max(1, Math.ceil(dt * 120));
     for (let i = 0; i < n; i++) {

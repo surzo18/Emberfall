@@ -26,7 +26,8 @@ export function pilot(p, mine) {
   return {
     steer: direction(target - p.x - p.vx * 0.09, 0.77),
     boost: p.energy > 18 || (p.boost > 0.25 && p.energy > 1),
-    jump: !!river && river.s - p.s < 0.34 * p.speed && !p.hang,
+    jump:
+      (p.s >= 1898 && p.s < 1920 && !p.committed) || (!!river && river.s - p.s < 0.34 * p.speed && !p.hang),
   };
 }
 
@@ -56,7 +57,11 @@ export function plan(p, route = 0, style = 0) {
     else if (s > -454 && s < -315) target = side * 12;
     aim(target, 0.29);
     if (p.hang && p.airLeft > 1 && !p.trick && style === 0) k.trick = 'back';
-  } else if (s > 32 && s < 87) aim(6);
+  } else if (p.secret) {
+    const target = s < 1116 ? -2.6 : s < 1192 ? 2.6 : s < 1269 ? -2.6 : 0;
+    aim(target, 0.15, 0.65);
+  } else if (route & 4 && s > 966 && s < 1040) aim(0, 0.15, 0.55);
+  else if (s > 32 && s < 87) aim(6);
   else if (s > 650 && s < 737) aim(5);
   else if (s > 735 && s < 802) aim(-5);
   else if (s > 802 && s < 850) aim(2);

@@ -312,6 +312,16 @@ export function createSky(scene) {
           c=mix(c,clouds,smoothstep(.23,.52,ray.y));
         }
         c+=flash*vec3(.22,.15,.13)*exp(-.19*dot(d,d));
+        // The ash canopy cuts the skylight first. Scattered incandescent
+        // light then sweeps across the cloud deck from the summit behind us.
+        float station=progress*2600.;
+        float dusk=smoothstep(1555.,1655.,station)*(1.-smoothstep(1785.,1837.,station));
+        c=mix(c,c*vec3(.21,.23,.39)+vec3(.025,.018,.039),dusk);
+        float blast=smoothstep(1810.,1853.,station)*(1.-smoothstep(2010.,2220.,station));
+        float haze=exp(-pow(abs(ray.y-.025)*2.5,2.));
+        vec3 fire=c*vec3(1.43,.68,.49)+vec3(.28,.071,.011)*haze;
+        fire+=vec3(.35,.17,.032)*exp(-.10*dot(d,d));
+        c=mix(c,fire,blast);
         gl_FragColor=vec4(c,1.);
       }`,
     }),

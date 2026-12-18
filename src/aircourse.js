@@ -21,7 +21,7 @@ export function createAirCourse(scene, M) {
     const tex = paint(512, (g, w) => {
       g.fillStyle = '#15141b';
       g.fillRect(0, 0, w, w);
-      g.fillStyle = hot ? '#ff771f' : '#47fff8';
+      g.fillStyle = hot === 2 ? '#ff4558' : hot ? '#ff771f' : '#47fff8';
       g.fillRect(0, 0, w, 25);
       g.fillRect(0, w - 25, w, 25);
       g.scale(1, 3.8);
@@ -82,12 +82,17 @@ export function createAirCourse(scene, M) {
     const fork = new T.Group();
     g.add(fork);
     fork.position.set(center(r.start), elevation(r.start), -r.start);
+    if (r.id === 1) {
+      const centre = new T.Mesh(new T.PlaneGeometry(5.35, 1.96), sign('ŠTÔLŇA', 2));
+      centre.position.set(0, 8.2, 0.31);
+      fork.add(centre);
+    }
     if (!r.final) {
       for (const side of [-1, 1]) {
         const mine = side === r.side,
           m = mine ? amber : cyan;
-        const banner = new T.Mesh(new T.PlaneGeometry(7.6, 1.96), signs[mine ? 0 : 1]);
-        banner.position.set(side * 4.75, 8.2, 0.25);
+        const banner = new T.Mesh(new T.PlaneGeometry(r.id === 1 ? 6.3 : 7.6, 1.96), signs[mine ? 0 : 1]);
+        banner.position.set(side * (r.id === 1 ? 6.03 : 4.75), 8.2, 0.25);
         fork.add(banner);
         block(fork, metal, side * 4.75, 8.2, 0, 9.5, 2.25, 0.4);
         for (const i of [0, 1, 2]) block(fork, m, side * (3.25 + 1.5 * i), 6.95, 0, 1.15, 0.16, 0.4);
@@ -174,7 +179,7 @@ export function createAirCourse(scene, M) {
       });
       dangers.forEach((obj, i) => {
         const o = path.stacks[i];
-        obj.visible = !o.struck && o.s > p.s - 6;
+        obj.visible = !p.secret && !o.struck && o.s > p.s - 6;
         obj.position.set(center(o.s) + o.x, elevation(o.s) + (o.arch ? o.y + 1.55 : o.top), -o.s);
       });
     }

@@ -68,18 +68,27 @@ export function materials() {
           const mid = n(u * 16, v * 16, 16) + 0.61 * n(u * 32, v * 32, 32);
           const grain = n(u * 64, v * 64, 64) + 0.69 * n(u * 128, v * 128, 128);
           const grit = rand() - 0.5;
-          let h;
+          let h, iron, edge;
           if (road) {
             // Scored strips of compressed ash alternate with looser gravel.
             const x = u + 0.026 * mass + 0.004 * mid;
             const grooves = n(x * 128, v * 4, 128, 4) + 0.54 * n(x * 256, v * 8, 256, 8);
             const dust = n(x * 32, v * 4, 32, 4);
             const gritBed = 0.68 + 0.44 * dust - 0.44 * mid;
+            // Small gullies in the pumice bed run downhill. One sharp,
+            // sun-facing side on each lip reads at speed through the mips.
+            const grainLine = n(x * 16 + 0.23 * mid, v * 4, 16, 4);
+            const furrow = Math.abs(grainLine + 0.1 * grooves);
+            const rut = Math.max(0, 1 - furrow * 17);
+            edge = Math.max(0, 1 - Math.abs(furrow - 0.082) * 28) * 0.52;
+            iron = Math.max(0, mass - 0.62 * grain + dust * 0.71);
             h =
               0.19 * mass +
               0.18 * mid +
               0.21 * grooves +
               0.14 * dust +
+              0.09 * edge -
+              0.155 * rut +
               gritBed * (0.39 * grain + 0.32 * grit);
           } else {
             const vein = fissure(
@@ -87,15 +96,27 @@ export function materials() {
               v * 8 + 0.56 * mid + 0.15 * grain,
               8,
             );
-            const fracture = Math.max(0, 1 - vein * 13);
+            const fracture = Math.max(0, 1 - vein * 11);
+            edge = Math.max(0, 1 - Math.abs(vein - 0.125) * 16) * Math.max(0, 0.68 + mid - grain);
+            iron = Math.max(0, 0.27 + mass + grain * 0.52 - mid) * Math.max(0, 1 - vein * 3.1);
+            // Vesicles and thin oxidized seams break up the basalt faces.
+            const pits = Math.max(0, grain * 1.7 + grit * 0.67 - 0.48);
             const strata = n(u * 16, v * 128 + 6 * mass + mid, 16, 128);
-            h = 0.31 * mass + 0.3 * mid + 0.17 * strata + 0.23 * grain + 0.19 * grit - 0.33 * fracture;
+            h =
+              0.31 * mass +
+              0.3 * mid +
+              0.17 * strata +
+              0.23 * grain +
+              0.19 * grit -
+              0.46 * fracture +
+              edge * 0.12 -
+              0.39 * pits;
           }
           heights[k] = h;
-          const tone = (road ? 158 : 169) + h * 154;
-          pixels.data[4 * k] = tone + grain * 14;
+          const tone = (road ? 158 : 169) + h * 164 + edge * 11;
+          pixels.data[4 * k] = tone + grain * 14 + 34 * iron;
           pixels.data[4 * k + 1] = tone;
-          pixels.data[4 * k + 2] = tone + 5 - mid * 12;
+          pixels.data[4 * k + 2] = tone + 5 - mid * 12 - 23 * iron;
           pixels.data[4 * k + 3] = 255;
         }
       g.putImageData(pixels, 0, 0);
@@ -153,7 +174,7 @@ export function materials() {
   });
 
   // One tile packs cooling-plate boundaries, a velocity field and clinker.
-  const size = 256;
+  const size = 512;
   const bytes = new Uint8ClampedArray(size * size * 4);
   for (let j = 0, k = 0; j < size; j++)
     for (let i = 0; i < size; i++, k += 4) {
@@ -197,13 +218,19 @@ export function materials() {
         vec4 rough=texture2D(fields,st*2.7+.17*warp+vec2(.006,-.028)*clock);
         float heat=.27-plates.r+.41*warp.x+.26*warp.y+.18*(rough.a-.5);
         // Dark rafts of cooling basalt, broken by hairline secondary veins.
-        heat=max(heat,.05-1.42*rough.r+.16*warp.x);
-        vec3 c=vec3(.106,.066,.094)+vec3(.18,.085,.065)*plates.a;
+        float filaments = .056-1.54*rough.r+.16*warp.x + .12*(plates.a-.5);
+        heat=max(heat,filaments);
+        // Narrow hot seams where crust shears against the secondary flow.
+        float lace=(1.-smoothstep(.0,.09,rough.r))*smoothstep(.32,.68,rough.a);
+        heat+=.19*lace + .08*(rough.a-.5);
+        vec3 c=vec3(.070,.046,.069)+vec3(.21,.105,.094)*plates.a;
+        c*=.81+.4*rough.a;
         c=mix(c,vec3(.55,.069,.018),smoothstep(-.19,-.015,heat));
         c=mix(c,vec3(.98,.19,.012),smoothstep(-.044,.081,heat));
         c=mix(c,vec3(1.,.51,.045),smoothstep(.032,.246,heat));
         c=mix(c,vec3(1.,.92,.52),smoothstep(.211,.52,heat+.092*(plates.a-.5)));
-        return c;
+        vec3 sparks=vec3(.27,.29,.26)*lace*smoothstep(-.03,.31,heat);
+        return c+sparks;
       }
       void main(){
         vec3 p=surfacePoint;

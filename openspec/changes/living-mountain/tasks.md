@@ -1,0 +1,4 @@
+- [x] 1. Board tricks, riding feedback and surface detail
+- [x] 2. Risk fork, volcanic hazards and playable finale
+- [x] 3. Integrated Slovak UI, practice and tests
+- [x] 4. Offline build, browser ride and instructions

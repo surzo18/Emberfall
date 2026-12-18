@@ -275,6 +275,17 @@ function armor(lower, upper) {
   upper.plate(axis, rubber, 0, 180, 0, 194, 41, 194);
   upper.plate(axis, orange, 0, 182, 0, 196, 11, 196);
   upper.plate(axis, carbon, 0, 273, -94, 124, 191, 42);
+  // Expedition harness with reflective webbing and a recessed buckle.
+  upper.plate(axis, coal, 0, 386, 0, 208, 64, 200);
+  upper.plate(axis, oxide, 0, 387, 0, 211, 37, 206);
+  upper.plate(axis, orange, 0, 388, 0, 214, 21, 210);
+  upper.plate(axis, graphite, 0, 386, -109, 80, 54, 24);
+  upper.plate(axis, rubber, 0, 386, -123, 62, 36, 9);
+  for (const s of [-1, 1]) {
+    upper.plate(axis, white, s * 10, 386, -129, 8, 21, 5, 0, 0, -s * 0.54);
+    upper.plate(axis, orange, s * 48, 303, -115, 7, 93, 7);
+    upper.plate(axis, steel, s * 41, 340, -117, 9, 10, 7);
+  }
   for (let i = 0; i < 3; i++) upper.plate(axis, graphite, 0, 241 + i * 26, -117, 90, 10, 6);
 }
 
@@ -308,6 +319,31 @@ export function createDeck() {
     return { shin, top, side, pivot, forward: new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)) };
   });
   root.add(shell.mesh(suit), led.mesh(lights));
+  const harness = geometry();
+  const vertical = frame(0, 0, 0, -Math.PI / 2);
+  harness.loft(vertical, carbon, [
+    [-68, 0, 0, 178, 327],
+    [12, 0, 0, 231, 398],
+    [125, 0, 0, 240, 404],
+  ]);
+  harness.plate(frame(), rubber, 0, 48, 0, 254, 68, 416);
+  harness.plate(frame(), oxide, 0, 46, 0, 256, 31, 419);
+  harness.plate(frame(), graphite, 129, 46, 0, 29, 76, 108);
+  harness.plate(frame(), rubber, 143, 45, 0, 12, 48, 72);
+  for (const s of [-1, 1]) harness.plate(frame(), orange, 152, 45, s * 13, 8, 34, 10, s * 0.54);
+  // Jacket zipper and twin shoulder straps cross the waist under the eyes.
+  harness.plate(frame(), coal, 0, 126, 0, 224, 6, 25);
+  harness.plate(frame(), steel, 0, 129, 0, 218, 3, 6);
+  harness.plate(frame(), orange, 76, 135, 0, 42, 10, 16);
+  for (const s of [-1, 1]) {
+    harness.plate(frame(), rubber, -2, 130, s * 126, 228, 15, 54);
+    harness.plate(frame(), oxide, -2, 139, s * 126, 228, 4, 36);
+    harness.plate(frame(), orange, 65, 142, s * 126, 76, 4, 34);
+    harness.plate(frame(), graphite, 16, 146, s * 126, 31, 9, 65);
+    harness.plate(frame(), steel, 19, 151, s * 126, 9, 4, 55);
+  }
+  const waist = harness.mesh(suit);
+  root.add(waist);
   // Two-link inverse kinematics. Both soles stay locked to the bindings
   // while the knees compress toward the boot toes as the hip drops.
   const up = new T.Vector3(),
@@ -323,20 +359,43 @@ export function createDeck() {
   const axis = new T.Vector3(),
     bend = new T.Vector3(),
     joint = new T.Vector3();
-  function update(time, { lean = 0, boost = 0, air = 0, brake = 0, compress = 0, tuck = 0, hit = 0 } = {}) {
+  function update(
+    time,
+    {
+      lean = 0,
+      boost = 0,
+      air = 0,
+      brake = 0,
+      compress = 0,
+      tuck = 0,
+      hit = 0,
+      rail = 0,
+      wall = 0,
+      grab = 0,
+    } = {},
+  ) {
     const squat = Math.min(
       1,
-      0.65 * compress + 0.65 * tuck + 0.3 * brake + 0.21 * boost + 0.11 * hit + 0.12 * Math.min(air, 1),
+      0.28 * rail +
+        0.23 * Math.abs(wall) +
+        0.3 * grab +
+        0.65 * compress +
+        0.65 * tuck +
+        0.3 * brake +
+        0.21 * boost +
+        0.11 * hit +
+        0.12 * Math.min(air, 1),
     );
     lights.color.setScalar(0.68 + boost * 0.5 + Math.sin(time * 5) * 0.045);
+    waist.position.set(
+      -0.198 - 0.036 * brake + 0.046 * lean - 0.075 * wall + 0.038 * rail * Math.sin(time * 7),
+      0.924 - 0.202 * squat,
+      0.16 + 0.066 * brake,
+    );
     for (const { shin, top, pivot, side, forward } of legs) {
-      axis
-        .set(
-          -0.198 - 0.036 * brake + 0.046 * lean,
-          0.924 - 0.202 * squat + 0.009 * side * lean,
-          0.16 + side * 0.105 + 0.066 * brake,
-        )
-        .sub(pivot);
+      axis.copy(waist.position).sub(pivot);
+      axis.y += 0.009 * side * lean;
+      axis.z += side * 0.105;
       const length = Math.min(0.907, axis.length());
       axis.normalize();
       const reach = (length * length + 0.416 ** 2 - 0.495 ** 2) / (2 * length);

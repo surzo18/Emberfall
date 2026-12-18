@@ -1415,3 +1415,20 @@ body:is([data-training='free'], [data-training='practice']) #goals {
     font-size: 22px;
   }
 }
+#hud.grabbing #flight {
+  bottom: 42%;
+}
+#fork #middleRoute {
+  color: #ff8493;
+}
+#fork #middleRoute.chosen {
+  color: #150d19;
+  background: #ff7789;
+}
+@media (max-width: 670px) {
+  #fork span {
+    padding: 4px 6px;
+    min-width: 0;
+    font-size: clamp(12px, 3.8vw, 20px);
+  }
+}

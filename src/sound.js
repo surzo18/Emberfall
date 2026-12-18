@@ -265,6 +265,12 @@ export function createSound() {
         tone('sine', 2 * f, 2 * f, 0.26, 0.049, i * spacing);
       });
     switch (name) {
+      case 'grind':
+        rush(ride, t, pan, 4100, 1900, 0.56, 0.27, 0.03);
+        tone('triangle', 960, 1330, 0.24, 0.064);
+        break;
+      case 'shaft':
+      case 'shutter':
       case 'crack':
         // A directional split followed by two fragments rattling free.
         rush(ride, t, pan, 3600, 390, 0.28, 0.65, 0.003);
@@ -293,12 +299,14 @@ export function createSound() {
         rush(ride, t, pan, 450, 1830, 0.38, 0.36, 0.072, 0);
         note(ride, t + 0.08, 0, 'triangle', 220, 440, 0.32, 0.13);
         break;
+      case 'wall':
       case 'line':
         for (const [i, pitch] of [440, 659, 880].entries()) {
           note(ride, t + i * 0.059, pan, 'sine', pitch, pitch, 0.51, 0.13);
         }
         rush(ride, t, -0.5, 510, 2700, 0.52, 0.31, 0.097, 0.5);
         break;
+      case 'grab':
       case 'drift':
         note(ride, t, pan, 'triangle', 294, 440, 0.23, 0.128);
         note(ride, t + 0.074, pan, 'sine', 587, 587, 0.31, 0.12);
@@ -359,6 +367,7 @@ export function createSound() {
         tone('triangle', 127, 46, 0.45, 0.26);
         burst(4160, 110, 0.48, 0.56);
         break;
+      case 'shaftExit':
       case 'flare':
         bells([587, 880, 1175], 0.075);
         burst(1400, 170, 0.45, 0.64);

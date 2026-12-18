@@ -8,17 +8,19 @@ import { pilot } from './pilot.js';
 const dt = 1 / 120;
 function approachCut(r, x) {
   const p = { ...fresh(), s: r.start - 0.1, x, speed: 34, wave: r.start - 73, status: 'ride' };
-  step(p, {}, dt);
+  step(p, { jump: r.final }, dt);
   return p;
 }
-test('either side of a fork preserves the world position, and the final cut always launches', () => {
+test('either side of a fork preserves the world position, and a jump launches the final flight', () => {
   for (const r of rifts)
     for (const x of [-5, 0, 5]) {
       const p = approachCut(r, x);
       assert.equal(p.rift, r);
-      assert.equal(p.gliding, x * r.side <= 0);
+      const shaft = r.id === 1 && x === 0;
+      assert.equal(p.secret, shaft);
+      assert.equal(p.gliding, !shaft && x * r.side <= 0);
       assert.ok(Math.abs(p.x + p.offset - x) < 0.001);
-      assert.equal(p.offset, p.gliding ? 0 : mineOffset(r, p.s));
+      assert.equal(p.offset, p.gliding || p.secret ? 0 : mineOffset(r, p.s));
     }
 });
 test('both aerial patterns and all four combinations of forks can finish with every hoop', () => {

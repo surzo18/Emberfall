@@ -34,7 +34,7 @@ try {
   const ss = async (n) => p.screenshot({ path: 'artifacts/' + n + '.jpg', quality: 90 });
   await ss('launch');
   await p.click('#gear');
-  assert.equal(await p.locator('#kits button:disabled').count(), 2);
+  assert.equal(await p.locator('#kits button:disabled').count(), 3);
   await ss('kitsLocked');
   await p.click('#done');
   await p.click('#help');
@@ -160,12 +160,12 @@ try {
     assert.ok(stats.includes(player.choices.join(' → ')));
     assert.ok(stats.includes('Kruhy ' + player.ringCount + ' / ' + player.ringCount));
   }
-  assert.equal(await p.locator('#goals span').count(), 3);
+  assert.equal(await p.locator('#goals span').count(), 4);
   assert.equal(await p.locator('#goals .earned').count(), 3);
-  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-08-caldera-medals')));
+  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-09-caldera-medals')));
   assert.equal(stored, 7);
   await p.evaluate(() => document.querySelector('#gear').click());
-  assert.equal(await p.locator('#kits button:disabled').count(), 0);
+  assert.equal(await p.locator('#kits button:disabled').count(), 1);
   await p.evaluate(() => document.querySelector('#kits button:nth-child(2)').click());
   await ss('kits');
   await load();
@@ -227,14 +227,56 @@ try {
   await p.evaluate(() => document.querySelector('#race').click());
   assert.equal(await p.locator('#timer').isVisible(), true);
   // A damaged ghost should not prevent a new run or lock earned gear.
-  await p.evaluate(() => localStorage.setItem('emberfall-08-caldera', '{'));
+  await p.evaluate(() => localStorage.setItem('emberfall-09-caldera', '{'));
+  await load();
+  await p.waitForFunction(() => document.body.dataset.mode === 'ready', null, { polling: 100 });
+  await p.evaluate(() => document.querySelector('#gear').click());
+  assert.equal(await p.locator('#kits button:disabled').count(), 1);
+  await p.evaluate(() => document.querySelector('#done').click());
+  await p.evaluate(() => window.runFrames([{ steer: 0 }], true));
+  assert.equal(await p.locator('#pace').textContent(), '');
+  // A missed cliff jump must lead directly back to a useful exercise.
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => {
+    document.querySelector('#train').click();
+    document.querySelector('[data-workout="6"]').click();
+  });
+  res = await p.evaluate(() => window.runFrames(Array(50).fill({}), 'sync'));
+  assert.equal(res[0], 'lose');
+  assert.match(res[2], /skoč/);
+  await ss('missedCliff');
+  await p.evaluate(() => document.querySelector('#race').click());
+  const gold = { ...startRun(2), status: 'ride' };
+  let batch = [],
+    sync = 'sync';
+  const views = [-445, 202, 685, 1015, 1090, 1180, 1244, 1310, 1346, 1880, 1950, 2600];
+  while (gold.status === 'ride' && gold.elapsed < 115) {
+    const keys = plan(gold, 5, 1);
+    if (gold.s > 645 && gold.s < 710) keys.grip = keys.jump || !!gold.hang;
+    batch.push({ ...keys, jump: keys.jump || keys.grip });
+    for (let i = 0; i < 12; i++) {
+      step(gold, keys, timeScale(gold) / 120);
+      keys.jump = false;
+      keys.trick = null;
+    }
+    if (batch.length >= 15 || gold.s >= views[0] || gold.status !== 'ride') {
+      res = await p.evaluate(([data, begin]) => window.runFrames(data, begin), [batch, sync]);
+      batch = [];
+      sync = false;
+      if (gold.s >= views[0]) await ss('gold' + views.shift());
+    }
+  }
+  assert.equal(res[0], 'win');
+  assert.match(await p.locator('#earned').textContent(), /Zlatá žila/);
+  assert.match(await p.locator('#stats').textContent(), /Čistá štôlňa/);
+  assert.equal(await p.locator('#goals .earned').count(), 4);
   await load();
   await p.waitForFunction(() => document.body.dataset.mode === 'ready', null, { polling: 100 });
   await p.evaluate(() => document.querySelector('#gear').click());
   assert.equal(await p.locator('#kits button:disabled').count(), 0);
-  await p.evaluate(() => document.querySelector('#done').click());
-  await p.evaluate(() => window.runFrames([{ steer: 0 }], true));
-  assert.equal(await p.locator('#pace').textContent(), '');
+  await p.evaluate(() => document.querySelector('#kits button:last-child').click());
+  await ss('goldLocker');
+  console.log('Passed: missed cliff, gold outfit, clean shaft, all four goals');
   assert.deepEqual(err, []);
 } finally {
   await b.close();
