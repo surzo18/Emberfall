@@ -17,9 +17,32 @@ export function createMotion(scene, camera) {
   rig.scale.setScalar(0.32);
   camera.add(rig);
   rig.add(deck.root);
+  const accents = new Map();
+  for (const root of [hands, rig])
+    root.traverse((mesh) => {
+      const a = mesh.geometry?.attributes.color;
+      if (a && !accents.has(a)) accents.set(a, a.array.slice());
+    });
+  let activeKit = 0;
+  function paintKit(kit) {
+    if (kit === activeKit) return;
+    activeKit = kit;
+    const c = new T.Color(kit === 1 ? 0x19faff : 0xc579ff);
+    for (const [a, base] of accents) {
+      a.array.set(base);
+      if (kit)
+        for (let j = 0; j < base.length; j += 3) {
+          const r = base[j];
+          if (r > 0.09 && r > 1.6 * base[j + 1] && r > 2.2 * base[j + 2])
+            a.setXYZ(j / 3, r * c.r, r * c.g, r * c.b);
+        }
+      a.needsUpdate = true;
+    }
+  }
   const neck = new T.Vector3();
   return function motion(t, p, look) {
     const { s, x, air, speed, lean, shake, boost, hit, tuck, brake, compress, glance, bail } = p;
+    paintKit(p.kit || 0);
     const intro = p.status === 'ready';
     const power = p.stable ? 0.32 : 1;
     const ahead = p.rift && !p.gliding ? mineOffset(p.rift, s + 24) : 0;
@@ -115,6 +138,13 @@ export function createMotion(scene, camera) {
         -s + back,
       );
       camera.fov = 70;
+    }
+    // Lift the view towards the rescue pad once the last hazard is behind.
+    if (!rear && !p.hang && s > p.level.length - 24) {
+      const u = T.MathUtils.smoothstep(s, p.level.length - 24, p.level.length);
+      const lift = Math.min(5, p.rescueTime || 0);
+      camera.rotateX(u * (0.23 - incline + 0.025 * lift));
+      camera.rotateY(u * (0.24 + Math.atan((x - 3 - 0.9 * lift ** 2) / (14 + 0.83 * lift ** 2)) - yaw));
     }
     camera.updateProjectionMatrix();
     const viewAngle =

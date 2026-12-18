@@ -33,6 +33,10 @@ try {
   await p.waitForFunction(() => document.body.dataset.mode === 'ready', null, { timeout: 10000 });
   const ss = async (n) => p.screenshot({ path: 'artifacts/' + n + '.jpg', quality: 90 });
   await ss('launch');
+  await p.click('#gear');
+  assert.equal(await p.locator('#kits button:disabled').count(), 2);
+  await ss('kitsLocked');
+  await p.click('#done');
   await p.click('#help');
   await ss('guide');
   await p.click('#ok');
@@ -110,11 +114,10 @@ try {
     let inputs = [],
       initial = true;
     let marks = mine
-      ? [129, 180, 210, 270, 381, 420, 454, 1070, 1170, 1990, 2400]
+      ? [129, 180, 210, 270, 381, 420, 454, 1070, 1170, 1990, 2400, 2600]
       : [
-          117, 143, 173, 191, 234, 300, 370, 394, 411, 450, 535, 675, 697, 710, 817, 831, 1015, 1150, 1170,
-          1192, 1590, 1695, 1770, 1802, 1813, 1820, 1827, 1835, 1840, 1850, 1930, 1975, 1991, 2157, 2298,
-          2335, 2360,
+          4, 35, 60, 117, 300, 510, 585, 630, 697, 779, 812, 845, 863, 900, 965, 1140, 1390, 1440, 1540, 1630,
+          1800, 1890, 1990, 2130, 2280, 2350, 2420, 2490, 2560, 2590, 2600,
         ];
     for (let i = 0; i < 1150 && player.status === 'ride'; i++) {
       const k = pilot(player, mine);
@@ -149,8 +152,30 @@ try {
   }
   assert.equal(await p.locator('#goals span').count(), 3);
   assert.equal(await p.locator('#goals .earned').count(), 3);
-  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-06-caldera-medals')));
+  const stored = await p.evaluate(() => Number(localStorage.getItem('emberfall-07-caldera-medals')));
   assert.equal(stored, 7);
+  await p.evaluate(() => document.querySelector('#gear').click());
+  assert.equal(await p.locator('#kits button:disabled').count(), 0);
+  await p.evaluate(() => document.querySelector('#kits button:nth-child(2)').click());
+  await ss('kits');
+  await load();
+  await p.waitForFunction(() => document.body.dataset.mode === 'ready', null, { polling: 100 });
+  await p.evaluate(() => document.querySelector('#gear').click());
+  assert.equal(await p.locator('#kits button:nth-child(2)').getAttribute('aria-pressed'), 'true');
+  await p.evaluate(() => document.querySelector('#done').click());
+  await p.evaluate(() => window.runFrames(Array(14).fill({ steer: 0 }), true));
+  assert.match(await p.locator('#pace').textContent(), /DUCH/);
+  await ss('ghost');
+  assert.ok(
+    await p.evaluate(() => {
+      const rect = (id) => document.getElementById(id).getBoundingClientRect();
+      return rect('radio').bottom < rect('dash').top;
+    }),
+  );
+  await p.keyboard.press('g');
+  assert.equal(await p.locator('#pace').textContent(), '');
+  await p.keyboard.press('g');
+  await p.keyboard.press('Escape');
   res = await p.evaluate(() => window.runFrames([], true));
   for (let i = 0; i < 60 && res[0] === 'ride'; i++)
     res = await p.evaluate(() => window.runFrames(Array(12).fill({ steer: 0 }), false));
@@ -178,6 +203,15 @@ try {
   assert.equal(res[0], 'lose');
   assert.match(await p.locator('#level').textContent(), /DRUHÝ NÁRAZ/);
   await ss('wingCrash');
+  // A damaged ghost should not prevent a new run or lock earned gear.
+  await p.evaluate(() => localStorage.setItem('emberfall-07-caldera', '{'));
+  await load();
+  await p.waitForFunction(() => document.body.dataset.mode === 'ready', null, { polling: 100 });
+  await p.evaluate(() => document.querySelector('#gear').click());
+  assert.equal(await p.locator('#kits button:disabled').count(), 0);
+  await p.evaluate(() => document.querySelector('#done').click());
+  await p.evaluate(() => window.runFrames([{ steer: 0 }], true));
+  assert.equal(await p.locator('#pace').textContent(), '');
   assert.deepEqual(err, []);
 } finally {
   await b.close();

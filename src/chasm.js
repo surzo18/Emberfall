@@ -134,7 +134,7 @@ export function createChasms(scene, M, level) {
     const lake = new T.Mesh(new T.PlaneGeometry(390, width + 30), pool);
     lake.rotation.x = -Math.PI * 0.5;
     lake.position.set(center((start + end) / 2), bottom, -(start + end) / 2);
-    group.add(lake);
+    if (!final) group.add(lake);
 
     // Every tower grows from the lake floor. Upper rings slope and narrow
     // independently to create sheared crowns and fractured, lit strata.
@@ -196,6 +196,10 @@ export function createChasms(scene, M, level) {
       }
     }
 
+    if (final) {
+      rock.finish(group, basalt);
+      return { start, end, group };
+    }
     // Lava tongues branch on the way down and widen into impact pools.
     function fall(s, x, y, side, along, w) {
       const offset = rand() * 6.28;

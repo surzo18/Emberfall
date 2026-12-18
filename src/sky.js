@@ -217,9 +217,9 @@ function atmosphere() {
     halo(X + rand() * 1130 - 565, Y + 170 + rand() * 165, 70 + rand() * 210, 5 + rand() * 39, '#ee513615');
   }
   // Distant suspended ash bridges the far slope and the silhouetted ridges.
-  g.globalCompositeOperation='source-over';
-  for(let i=0;i<160;i++){
-    halo(X + rand()*1250-625, Y+186+rand()*173,76+rand()*152,13+rand()*29,'#cf79672a');
+  g.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 160; i++) {
+    halo(X + rand() * 1250 - 625, Y + 186 + rand() * 173, 76 + rand() * 152, 13 + rand() * 29, '#cf79672a');
   }
   const panorama = new THREE.CanvasTexture(canvas);
   panorama.wrapS = THREE.RepeatWrapping;
@@ -388,6 +388,7 @@ export function createSky(scene) {
   return (time, camera, progress = 0, flash = 0) => {
     uniforms.flash.value = flash;
     sky.position.copy(camera.position);
+    sky.rotation.y = Math.PI * THREE.MathUtils.smoothstep(progress, 0.315, 0.349);
     uniforms.clock.value = time;
     uniforms.progress.value = progress;
   };

@@ -3,7 +3,7 @@ import { reward, charge, breakFlow, crash } from './flow.js';
 export const rifts = [
   { id: 0, start: 160, end: 480, side: -1, final: false, name: 'Zuby kaldery' },
   { id: 1, start: 1040, end: 1360, side: 1, final: false, name: 'Čierna štrbina' },
-  { id: 2, start: 1840, end: 2160, side: 0, final: true, name: 'Bez návratu' },
+  { id: 2, start: 1920, end: 2320, side: 0, final: true, name: 'Pobrežie' },
 ];
 export const lastLanding = rifts.find((r) => r.final).end;
 export const collapseAt = rifts.find((r) => r.final).start - 57;
@@ -11,6 +11,7 @@ export const smooth = (x) => {
   const a = Math.max(0, Math.min(x, 1));
   return a * a * (3 - 2 * a);
 };
+export const shoulder = (s) => 19 * smooth((s - 480) / 78) * smooth((800 - s) / 86);
 export const inside = (s) => rifts.find((r) => s >= r.start && s < r.end);
 export function mineOffset(r, s) {
   const u = Math.max(0, Math.min(1, (s - r.start) / (r.end - r.start)));
@@ -65,7 +66,7 @@ export const eyeRadius = 9.6,
 export function targets(variant = 0) {
   return rifts.map((r) => {
     const rings = courses[r.id].map(([x, y], i) => {
-      const s = r.start + [53, 108, 165, 222, 279][i];
+      const s = r.start + (r.final ? [55, 130, 206, 287, 359] : [53, 108, 165, 222, 279])[i];
       const change = variant && i > 0 && i < 4;
       return {
         s,

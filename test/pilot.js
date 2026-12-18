@@ -12,7 +12,9 @@ export function pilot(p, mine) {
     };
   }
   const fork = approach(p.s);
-  const risk = p.items.find((o) => !o.done && o.s >= p.s - 3 && ['rock', 'bomb', 'crate'].includes(o.kind));
+  const risk = p.items.find(
+    (o) => !o.done && Math.abs(o.x) < 9.5 && o.s >= p.s - 3 && ['rock', 'bomb', 'crate'].includes(o.kind),
+  );
   const breakage = p.items.find((o) => o.kind === 'break' && o.s + o.r >= p.s);
   const river = p.items.find((o) => o.kind === 'river' && o.s > p.s);
   let target = 0;
@@ -26,4 +28,15 @@ export function pilot(p, mine) {
     boost: p.energy > 18 || (p.boost > 0.25 && p.energy > 1),
     jump: !!river && river.s - p.s < 0.34 * p.speed && !p.hang,
   };
+}
+
+// Take a bonus line around the centre fissures before returning to the tunnel.
+export function freeride(p, side) {
+  const keys = pilot(p, false);
+  if (p.s >= 480 && p.s < 748) {
+    const x = side * (p.s < 555 ? 17 : p.s < 616 ? 21 : p.s < 715 ? 16 : 6);
+    keys.steer = direction(x - p.x - 0.18 * p.vx, 1);
+    keys.jump = false;
+  }
+  return keys;
 }

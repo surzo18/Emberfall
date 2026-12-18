@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Emberfall 0.6 — Kaldera</title>
+<title>Emberfall 0.7 — Kaldera</title>
 <style>/*STYLES*/</style>
 </head>
 <body data-mode="loading">
@@ -16,7 +16,7 @@
 <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
 </defs></svg>
 <header>
- <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD <span class="version">0.6</span></div>
+ <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD <span class="version">0.7</span></div>
  <div id="tools">
  <button id="mode" title="Kamera pri trikoch (V)" aria-label="Z očí · 360°"><svg viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="2"><path d="M3 9V5h5m8 0h5v4M3 15v4h5m8 0h5v-4M2 12h20"/><circle cx="12" cy="12" r="3" fill="#12121c"/></g></svg><span>Z očí · 360°</span></button>
  <button class="icon" id="sound" title="Zvuk (M)" aria-label="Vypnúť zvuk"><svg><use href="#speaker"/></svg></button>
@@ -25,13 +25,13 @@
  </div>
 </header>
 <main id="menu">
- <div class="eyebrow"><i></i><span id="level">FLOW &nbsp; / &nbsp; KALDERA</span></div>
+ <div class="eyebrow"><i></i><span id="level">EVAKUÁCIA &nbsp; / &nbsp; KALDERA</span></div>
  <h1 id="title">EMBER<em>FALL</em></h1>
- <div id="desc"><strong>2,36 km · 86 sekúnd</strong> na únik pred lávou.<br>Riskuj, nabi adrenalín a zrýchli vo FLOW.</div>
- <div id="stats"></div><div id="record"></div>
+ <div id="desc"><strong>2,60 km · 90 sekúnd</strong> na únik pred lávou.<br>Posledný vrtuľník čaká na pobreží.</div>
+ <div id="stats"></div><div id="earned"></div><div id="record"></div>
  <div id="goals" aria-label="Výzvy na úspešný zjazd"></div>
  <div class="row"><button id="start" class="cta"><svg><use href="#arrows"/></svg><span>Spustiť zjazd</span></button>
- <button id="help" class="alt">Ako hrať</button><button id="retry" class="alt">Odznova</button></div>
+ <button id="help" class="alt">Ako hrať</button><button id="gear" class="alt">Výbava</button><button id="retry" class="alt">Odznova</button></div>
 </main>
 <div id="keys">
 <div><kbd>A</kbd><kbd>D</kbd> Smer</div><div><kbd>W</kbd> Turbo</div><div><kbd>S</kbd> Brzda</div>
@@ -40,7 +40,8 @@
 <div><kbd>B</kbd> Dozadu</div></div>
 <div id="hud">
  <div id="route"><div id="stage"></div><div id="distance"></div><div id="line"><div id="fill"></div></div>
- <div id="chase"><svg><use href="#mount"/></svg> VLNA <b id="gap"></b></div></div>
+ <div id="chase"><svg><use href="#mount"/></svg> VLNA <b id="gap"></b></div><div id="pace"></div></div>
+ <div id="radio"></div>
  <div id="timer"><span id="clock"></span><small>ZOSTÁVA</small></div>
  <div id="style"><small>ŠTÝL</small><span id="points">0</span><span id="mult"></span></div>
  <div id="adrenaline"><div><span id="stateLabel">ADRENALÍN</span><b id="meterValue"></b></div><div class="segments"><i id="adFill"></i></div><strong id="damage" hidden>KRÍDLO POŠKODENÉ</strong></div>
@@ -55,6 +56,19 @@
  <div class="fuel"><div class="fuelbar"><div id="charge"></div></div><div class="legend"><span id="powerLabel">ϟ TURBO</span><span id="count"></span></div></div></div>
 </div>
 <div id="touch"><div class="airbuttons"><button data-key="KeyE">360°</button><button data-key="KeyX">Salto</button></div><div><button data-key="KeyA">‹</button><button data-key="KeyD">›</button></div><div><button id="throttle" data-key="ShiftLeft">ϟ</button><button id="takeoff" data-key="Space">↑</button><button id="pullUp" data-key="KeyS">↑</button></div></div>
+<dialog id="locker" aria-labelledby="outfit">
+ <div class="eyebrow"><i></i>KALDERA &nbsp; / &nbsp; VÝBAVA</div>
+ <h2 id="outfit">Farby jazdca</h2>
+ <p>Farba rukavíc a dosky nemení rýchlosť ani ovládanie.</p>
+ <div id="kits">
+ <button style="--kit:#ff581c"><i></i>Magma<small></small></button>
+ <button style="--kit:#19faff"><i></i>Ľadovec<small></small></button>
+ <button style="--kit:#c579ff"><i></i>Polárna žiara<small></small></button>
+ </div>
+ <label><input id="ghostOn" type="checkbox"> Duch najlepšej jazdy · G</label>
+ <p id="ghostInfo"></p>
+ <button class="cta" id="done">Hotovo</button>
+</dialog>
 <dialog id="guide">
  <button class="icon" id="close" aria-label="Zavrieť">×</button>
  <div class="eyebrow"><i></i>KALDERA &nbsp; / &nbsp; 01</div>
@@ -70,6 +84,9 @@
  <dt>FLOW</dt><dd>Za triky, presné dopady, tesné prejazdy a kruhy získavaš adrenalín. Pri 100 % na 4 sekundy zrýchliš a turbo nemíňa energiu. Náraz sériu zruší.</dd>
  <dt>V</dt><dd>Celú otočku aj salto vidíš z očí jazdca. Na zemi môžeš prepnúť na stabilný horizont.</dd>
  <dt>B / L</dt><dd>Podrž B na pohľad dozadu alebo L na dosku. Ťahaním myšou sa rozhliadneš.</dd>
+ <dt>Voľný svah</dt><dd>Za prvou priepasťou môžeš obísť lávu po krajoch. Každá dvojica vlajok, medzi ktorými prejdeš, dá 350 bodov, 15 energie a 35 adrenalínu mimo FLOW.</dd>
+ <dt>G</dt><dd>Zapni alebo vypni ducha osobného rekordu. Mínus znamená náskok v jazdnom čase, plus stratu. Rekord určuje výsledný čas vrátane trestov a presnosti.</dd>
+ <dt>Hodnotenie</dt><dd>Na A potrebuješ čas pod 1:10 a 3 000 bodov. Na S zvládni zjazd pod 1:05 bez trestu so 6 000 bodmi.</dd>
  <dt>Esc / R</dt><dd>Pauza alebo nový zjazd. Na dotykovej obrazovke použi tlačidlá na okrajoch.</dd>
  </dl>
  <p>Brány pridajú 3 s, každých 6 kryštálov v rade pridá 1 s. Náraz stojí 3 s, láva 4 s a tvrdé pristátie 2 s. Trestné sekundy sa započítajú aj do výsledného času.</p>

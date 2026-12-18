@@ -1,0 +1,3 @@
+- [x] 1. Five environments, freer riding, evacuation
+- [x] 2. Ghost, ranking, equipment
+- [x] 3. Balance and verify browser release

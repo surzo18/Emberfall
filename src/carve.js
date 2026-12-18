@@ -1,3 +1,4 @@
+import { shoulder } from './routes.js';
 import { crash } from './flow.js';
 
 // The edge bites harder under braking. A fast reversal first sheds lateral
@@ -7,7 +8,7 @@ export function carve(p, k, dt, slope, emit) {
   p.brake += ((k.brake && !air ? 1 : 0) - p.brake) * (1 - Math.exp(-dt * 10));
   const steer = k.steer || 0;
   const pace = Math.max(0, Math.min(1, (p.speed - 21) / 27));
-  const edgeSpeed = 10.4 + Math.min(5.5, p.speed * 0.16) - p.brake * 3.1;
+  const edgeSpeed = 10.4 + shoulder(p.s) * 0.22 + Math.min(5.5, p.speed * 0.16) - p.brake * 3.1;
   const reversing = steer * p.vx < 0;
   const shear = Math.abs(p.vx) / edgeSpeed;
   const skid = air ? 0 : Math.min(1, shear * (pace * 0.47 + (reversing ? 0.8 : 0)) + 0.55 * p.impactLoad);
@@ -24,7 +25,7 @@ export function carve(p, k, dt, slope, emit) {
   const a = air ? p.boost * 6 - 1.6 + p.flowPower * 3 : drive - drag - carving - braking;
   p.speed = Math.max(10, Math.min(49 + p.flowPower * 8, p.speed + a * dt));
 
-  const limit = p.rift ? 4.15 : p.level.width / 2 - 0.65;
+  const limit = p.rift ? 4.15 : p.level.width / 2 - 0.65 + shoulder(p.s);
   const next = p.x + p.vx * dt;
   const side = Math.sign(next);
   const atEdge = Math.abs(next) >= limit;

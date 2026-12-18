@@ -127,7 +127,7 @@ test('precision rewards are limited to one per crossing and do not alter surviva
       advance(8);
       assert.equal(p.precision, success ? 2 : 0);
       assert.equal(log.filter((n) => n === 'precision').length, success ? 1 : 0);
-      assert.ok(Math.abs(p.remaining + p.elapsed - 86) < 1e-6);
+      assert.ok(Math.abs(p.remaining + p.elapsed - p.level.seconds) < 1e-6);
     }
 });
 test('a new pattern swaps the broken side and leaves the original track intact', () => {

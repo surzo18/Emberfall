@@ -1,6 +1,6 @@
 // The audio clock runs independently of the physics step. All sources are local.
 export function createSound() {
-  let ctx, master, ride, effects, noise, rumble, wind, grit, wash, deck;
+  let ctx, master, ride, effects, noise, rumble, wind, grit, wash, deck, rotor;
   let muted = false,
     running = false,
     nextBeat = 0,
@@ -73,6 +73,7 @@ export function createSound() {
       wind = layer('bandpass', 460, 0.75, -0.37);
       wash = layer('bandpass', 900, 0.62, 0.37);
       grit = layer('bandpass', 2100, 0.75, 0);
+      rotor = layer('lowpass', 165, 2, 0.34);
       deck = layer('bandpass', 185, 1.65, 0);
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -198,6 +199,8 @@ export function createSound() {
     const chatter = 0.89 + 0.11 * Math.sin(48 * t + 2.5 * Math.sin(21 * t));
     const gust = 0.84 + 0.1 * Math.sin(t * 2.8) + 0.06 * Math.sin(t * 7.3);
     const smooth = (param, value, tau = 0.066) => param?.setTargetAtTime(value, t, tau);
+    const blades = Math.max(clamp((68 - s) / 22), clamp((s - 2490) / 86));
+    smooth(rotor.level, blades * (0.38 + 0.35 * Math.sin(66 * t)), 0.012);
     smooth(rumble.level, 0.48 + pressure * 0.49 + heat * 0.38 + load * 0.31, 0.04);
     smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift + 0.22 * wings + 0.18 * focus) * gust);
     smooth(wind.freq, 270 + v * 520 * gust + lift * 310 + focus * 460);
@@ -345,6 +348,14 @@ export function createSound() {
         break;
       case 'precision':
         bells([659, 880, 1108, 1319], 0.07);
+        break;
+      case 'radio':
+        burst(2100, 840, 0.26, 0.24);
+        tone('sine', 1260, 1260, 0.095, 0.105, 0.04);
+        tone('sine', 830, 830, 0.1, 0.09, 0.16);
+        break;
+      case 'flag':
+        bells([659, 988, 1318], 0.065);
         break;
       case 'gate':
         bells([440, 587, 880], 0.096);

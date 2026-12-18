@@ -242,7 +242,7 @@ function bridge(scene, r, materials) {
     if (u === last) return;
     last = u;
     // A chain failure travels from the far span to the lip. Each half
-    // separates independently, then tumbles into the lava under gravity.
+    // separates independently, then tumbles toward the sea under gravity.
     for (const { origin, a, side, first, last, pose } of pieces) {
       const f = T.MathUtils.clamp((u - (1 - (a - start) / 65) * 0.42 - (side > 0 ? 0.09 : 0)) * 2.2, 0, 1);
       const drop = f * f;

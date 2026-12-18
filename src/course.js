@@ -19,23 +19,33 @@ export const caldera = {
   id: 'caldera',
   name: 'Kaldera',
   rifts,
-  length: 2360,
-  seconds: 86,
+  length: 2600,
+  seconds: 90,
   width: 19,
-  sections: ['Hrana krátera', 'Čadičový kaňon', 'Lávové polia', 'Posledný zlom'],
-  gates: [560, 1400, 1770],
+  sections: ['Kráter', 'Voľný svah', 'Opustená baňa', 'Horiaci les', 'Pobrežie'],
+  flags: [
+    [570, 17],
+    [630, 21],
+    [700, 16],
+  ],
+  gates: [498, 1400, 1770],
   // [start, fractured side, length]. Leave a safe line past adjacent rocks.
   breaks: [
     [530, -1, 17.5],
     [635, 1, 18.75],
     [1520, -1, 20],
-    [2197.5, 1, 17.5],
+    [2367.5, 1, 17.5],
   ],
-  rivers: [682, 922, 1577, 2260],
+  rivers: [682, 922, 1577, 2460],
   // [distance, lateral position, radius]. Keep a readable escape route on either side.
   basalt: [
     [46, -5, 2.1],
     [80, 1, 2.35],
+    [570, 25, 2.4],
+    [591, -12, 2],
+    [618, 12, 2.1],
+    [658, -24, 2.4],
+    [692, 24, 2.1],
     [582, 3, 2.6],
     [610, 2, 3],
     [746, -3, 3.2],
@@ -46,10 +56,12 @@ export const caldera = {
     [1495, -5, 2.8],
     [1640, 2, 3.5],
     [1700, -3, 3.1],
-    [2314, -4, 2.6],
+    [2520, -4, 2.6],
   ],
   ramps: [
     [102, -3],
+    [610, -21],
+    [656, 18],
     [813, -2],
     [1458, -1],
     [1730, 3],
@@ -58,7 +70,7 @@ export const caldera = {
     [774, 0],
     [1479, 1],
     [1667, -3],
-    [2230, 1],
+    [2410, 1],
   ],
   caches: [
     [15, 1],
@@ -76,28 +88,39 @@ export const caldera = {
     [1523, 3],
     [1610, -4],
     [1729, 3],
-    [2216, -4],
-    [2291, 3],
+    [1810, 0],
+    [553, -16],
+    [617, 21],
+    [677, -16],
+    [2390, -4],
+    [2500, 3],
   ],
 };
+export const boundaries = [480, 800, 1360, 1920];
+export const sectionAt = (s) => caldera.sections[boundaries.filter((b) => s >= b).length];
 const bends = (s) => 16 * Math.sin(s * 0.009) + 10 * Math.sin(s * 0.018 - 0.8) + 4 * Math.cos(s * 0.033);
 const profile = (s) => -s * 0.253 + 2.6 * Math.sin(s * 0.034) + 0.55 * Math.cos(s * 0.078);
 export const center = (s) => lineAcross(s, bends);
 export const elevation = (s) =>
   lineAcross(s, profile) -
-  rifts.reduce((drop, r) => drop + 0.127 * Math.min(320, Math.max(0, s - r.start)), 0);
+  rifts.reduce((drop, r) => drop + 0.127 * Math.min(r.end - r.start, Math.max(0, s - r.start)), 0);
 export function hillside(s) {
   const range = Math.min(...rifts.map((r) => Math.max(0, r.start - s, s - r.end)));
   return smooth(range / 18);
 }
 export const floor = (s, x) =>
   elevation(s) +
-  hillside(s) * (0.0065 * x * x + 0.031 * x * Math.sin(s * 0.025) + 0.055 * Math.sin(x * 1.6 + s * 0.55));
+  hillside(s) *
+    (0.0065 * Math.min(x * x, 32 ** 2) +
+      0.55 * smooth((Math.abs(x) - 9.5) / 9) * Math.sin(s * 0.107 + x * 0.27) +
+      0.031 * x * Math.sin(s * 0.025) +
+      0.055 * Math.sin(x * 1.6 + s * 0.55));
 export function objects(level, variant = 0) {
   let list = [];
   function add(kind, s, x = 0, r = 1) {
     list.push({ kind, s, x, r, index: list.length });
   }
+  for (const side of [-1, 1]) for (const [s, x] of level.flags || []) add('flag', s, x * side, 3.8);
   level.basalt.forEach((a) => add('rock', ...a));
   level.rivers.forEach((s, i) => add('river', s, 0, 6 + i * 0.47));
   level.breaks?.forEach(([s, x, len]) => add('break', s, variant ? -x : x, len));
@@ -151,6 +174,8 @@ export function fresh(level = caldera, variant = 0) {
     penalty: 0,
     progress: 0,
     cells: 0,
+    flags: 0,
+    rescueTime: 0,
     section: 0,
     status: 'ready',
     shake: 0,
@@ -274,23 +299,24 @@ export function step(p, k, dt, emit = () => {}) {
     if (o.done) continue;
     const dx = Math.abs(o.x - p.x);
     if ((inside(o.s) ?? null) !== p.rift) continue;
+    const central = Math.abs(p.x) <= p.level.width / 2;
     if (o.kind === 'bomb' && !o.warned && d < Math.max(50, p.speed * 2.7)) {
       o.warned = true;
       emit('eruption', o);
     }
-    if (o.kind === 'river' && !o.warned && d < Math.max(35, p.speed * 1.53)) {
+    if (central && o.kind === 'river' && !o.warned && d < Math.max(35, p.speed * 1.53)) {
       o.warned = true;
       emit('warn', o);
     }
     if (o.kind === 'break') {
-      if (!o.warned && d <= 65) {
+      if (central && !o.warned && d <= 65) {
         o.warned = true;
         if (d > 0) {
           p.shake = Math.max(p.shake, 0.51);
           emit('fracture', o);
         }
       }
-      if (d <= 0 && d >= -o.r && p.x * o.x > 0.5 && p.air < 0.1) {
+      if (d <= 0 && d >= -o.r && central && p.x * o.x > 0.5 && p.air < 0.1) {
         hit(o, 4);
         o.done = true;
       } else if (d < -o.r) {
@@ -304,12 +330,12 @@ export function step(p, k, dt, emit = () => {}) {
     }
     if (d > 6) continue;
     if (o.kind === 'river') {
-      if (d <= 0 && d >= -o.r && p.air < 0.1) {
+      if (d <= 0 && d >= -o.r && central && p.air < 0.1) {
         hit(o, 4);
         o.done = true;
       }
       if (d < -o.r && !o.done) {
-        if (p.hang) {
+        if (central && p.hang) {
           p.overLava = true;
           if (p.air < 1.15) {
             p.skims++;
@@ -322,7 +348,14 @@ export function step(p, k, dt, emit = () => {}) {
       }
       continue;
     }
-    if (o.kind === 'cell') {
+    if (o.kind === 'flag' && d <= 0 && prev < o.s && dx <= o.r) {
+      o.done = true;
+      p.flags++;
+      p.score += 350;
+      p.energy = Math.min(100, p.energy + 15);
+      emit('flag', o);
+      charge(p, 35, emit);
+    } else if (o.kind === 'cell') {
       if (dx < o.r && Math.abs(d) < 1.9 && p.air < 3.5) {
         p.cells++;
         p.chain++;
