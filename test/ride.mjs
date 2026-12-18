@@ -23,12 +23,13 @@ try {
     errors.push(e.message);
   });
   await p.addInitScript(() => {
+    localStorage.setItem('ef-camera-03', 'show');
     let cb, t;
     window.requestAnimationFrame = (f) => (cb = f);
     window.advance = (ms) => {
       if (!t) t = performance.now();
-      for (let i = 0; i < ms; i += 10) {
-        t += 10;
+      for (let i = 0; i < ms; i += 30) {
+        t += Math.min(30, ms - i);
         cb(t);
       }
     };
@@ -43,50 +44,59 @@ try {
     if (name) await p.screenshot({ path: 'artifacts/' + name + '.jpg', quality: 90 });
   };
   const press = (key) => p.keyboard.press(key);
-  const external = () => p.locator('#hud').evaluate((el) => el.classList.contains('external'));
+  const rotating = () => p.locator('#hud').evaluate((el) => el.classList.contains('rotating'));
   const score = async () => Number((await p.locator('#points').textContent()).replace(/\D/g, ''));
-  await act(100, 'v3ready');
-  assert.equal(await p.getAttribute('#mode', 'data-camera'), 'show');
+  await act(100, 'v4ready');
+  await act(1440, 'v4storm');
+  assert.equal(await p.getAttribute('#mode', 'data-camera'), 'eyes');
   await p.evaluate(() => document.querySelector('#start').click());
-  await act(600, 'v3normal');
+  await act(600, 'v4normal');
   await p.keyboard.down('l');
-  await act(510, 'v3down');
+  await act(510, 'v4down');
   await p.keyboard.up('l');
   await p.keyboard.down('b');
-  await act(420, 'v3rear');
+  await act(420, 'v4rear');
   await p.keyboard.up('b');
   await press('ArrowRight');
-  await act(210, 'v3spin1');
-  assert.ok(await external());
-  await act(230, 'v3spin2');
-  await act(220, 'v3spin3');
-  await act(440, 'v3land');
+  await act(210, 'v4spin1');
+  assert.ok(await rotating());
+  await press('v');
+  assert.equal(await p.getAttribute('#mode', 'data-camera'), 'eyes');
+  await act(230, 'v4spin2');
+  await act(220, 'v4spin3');
+  await act(440, 'v4land');
   await press('Enter');
-  await act(350, 'v3perfect');
-  assert.equal(await external(), false);
+  await act(350, 'v4perfect');
+  assert.equal(await rotating(), false);
   assert.equal(await score(), 450);
   assert.match(await p.locator('#feedback').textContent(), /Presný dopad/);
   await press('ArrowDown');
-  await act(320, 'v3flip1');
-  await act(210, 'v3flip2');
-  await act(200, 'v3flip3');
-  await act(850, 'v3after');
+  await act(320, 'v4flip1');
+  assert.ok(await rotating());
+  await act(210, 'v4flip2');
+  await act(200, 'v4flip3');
+  await act(850, 'v4after');
   assert.equal(await score(), 1013);
-  assert.equal(await external(), false);
+  assert.equal(await rotating(), false);
   await press('r');
-  await press('v');
-  assert.equal(await p.getAttribute('#mode', 'data-camera'), 'eyes');
   await press('ArrowLeft');
-  await act(430, 'v3eyes');
-  assert.equal(await external(), false);
+  await act(430, 'v4eyes');
+  assert.ok(await rotating());
   await act(1100);
   await press('v');
   assert.equal(await p.getAttribute('#mode', 'data-camera'), 'steady');
   await press('ArrowUp');
-  await act(290, 'v3stable');
-  assert.equal(await external(), false);
+  await act(290, 'v4stable');
+  assert.equal(await rotating(), false);
   await act(760);
   await press('v');
+  await press('r');
+  await press('ArrowUp');
+  await act(310, 'v4front1');
+  await act(210, 'v4front2');
+  await act(250, 'v4front3');
+  await act(950);
+  assert.equal(await score(), 450);
   await press('r');
   await act(50);
   await press('Space');
@@ -97,8 +107,8 @@ try {
   assert.match(await p.locator('#feedback').textContent(), /Nedokončený/);
   await press('r');
   await p.keyboard.down('s');
-  await act(2500, 'v3heat');
-  await act(3000, 'v3lost');
+  await act(2500, 'v4heat');
+  await act(3000, 'v4lost');
   assert.match(await p.locator('#level').textContent(), /LÁVA/);
   await p.keyboard.up('s');
   await p.evaluate(() => {
@@ -109,11 +119,11 @@ try {
   await press('r');
   await p.keyboard.down('ArrowLeft');
   await act(150);
-  assert.equal(await external(), false);
+  assert.equal(await rotating(), false);
   await p.keyboard.up('ArrowLeft');
   await press('x');
   await act(360);
-  assert.equal(await external(), true);
+  assert.equal(await rotating(), true);
   assert.deepEqual(errors, []);
   console.log(
     'Passed: rider, camera, perfect 360, flip, failed late spin, wave loss, classic controls and restart',

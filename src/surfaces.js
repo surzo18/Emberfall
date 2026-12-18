@@ -14,91 +14,210 @@ export function paint(size, draw) {
 export function materials() {
   const rand = random();
   const noise = Float32Array.from({ length: 65536 }, () => rand() - 0.5);
-  function n(x, y, k) {
+  function n(x, y, k, height = k) {
     let a = Math.floor(x),
       b = Math.floor(y),
       u = x - a,
       v = y - b;
-    const f = (i, j) => noise[(i & (k - 1)) + ((j & (k - 1)) << 8)];
+    const f = (i, j) => noise[(i & (k - 1)) + ((j & (height - 1)) << 8)];
     u = u * u * (3 - 2 * u);
     v = v * v * (3 - 2 * v);
     return (
       ((1 - u) * f(a, b) + u * f(a + 1, b)) * (1 - v) + v * ((1 - u) * f(a, b + 1) + u * f(a + 1, b + 1))
     );
   }
+  // Difference between the two closest cooling centres. Repeat the cells at
+  // both edges so the fractures continue cleanly across the tile boundary.
+  function fissure(x, y, k) {
+    const ix = Math.floor(x),
+      iy = Math.floor(y);
+    let first = Infinity,
+      second = Infinity;
+    for (let i = ix - 1; i <= ix + 1; i++)
+      for (let j = iy - 1; j <= iy + 1; j++) {
+        const id = (i & (k - 1)) + ((j & (k - 1)) << 8);
+        const dx = i + 0.5 + noise[id] * 0.79 - x;
+        const dy = j + 0.5 + noise[id + 113] * 0.79 - y;
+        const d = dx * dx + dy * dy;
+        if (d < first) {
+          second = first;
+          first = d;
+        } else if (d < second) second = d;
+      }
+    return Math.sqrt(second) - Math.sqrt(first);
+  }
+
+  function repeat(t) {
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.generateMipmaps = true;
+    t.minFilter = T.LinearMipmapLinearFilter;
+    t.magFilter = T.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  }
   function surface(road) {
-    let tex = paint(512, (g, w) => {
-      let pixels = g.createImageData(w, w);
+    const size = 512;
+    const heights = new Float32Array(size * size);
+    const tex = paint(size, (g, w) => {
+      const pixels = g.createImageData(w, w);
       for (let j = 0, k = 0; j < w; j++)
-        for (let i = 0; i < w; i++) {
-          let u = i / w,
-            v = j / w,
-            f = 0,
-            rough = 0;
-          for (let b = 4; b <= 256; b *= 2) {
-            let z = n(u * b, v * b, b);
-            f += z / Math.pow(b * 0.25, 0.45);
-            rough += Math.abs(z);
+        for (let i = 0; i < w; i++, k++) {
+          const u = i / w,
+            v = j / w;
+          const mass = n(u * 4, v * 4, 4) + 0.52 * n(u * 8, v * 8, 8);
+          const mid = n(u * 16, v * 16, 16) + 0.61 * n(u * 32, v * 32, 32);
+          const grain = n(u * 64, v * 64, 64) + 0.69 * n(u * 128, v * 128, 128);
+          const grit = rand() - 0.5;
+          let h;
+          if (road) {
+            // Scored strips of compressed ash alternate with looser gravel.
+            const x = u + 0.026 * mass + 0.004 * mid;
+            const grooves = n(x * 128, v * 4, 128, 4) + 0.54 * n(x * 256, v * 8, 256, 8);
+            const dust = n(x * 32, v * 4, 32, 4);
+            const gritBed = 0.68 + 0.44 * dust - 0.44 * mid;
+            h =
+              0.19 * mass +
+              0.18 * mid +
+              0.21 * grooves +
+              0.14 * dust +
+              gritBed * (0.39 * grain + 0.32 * grit);
+          } else {
+            const vein = fissure(
+              u * 8 + 0.45 * mass + 0.21 * mid + 0.075 * grain,
+              v * 8 + 0.56 * mid + 0.15 * grain,
+              8,
+            );
+            const fracture = Math.max(0, 1 - vein * 13);
+            const strata = n(u * 16, v * 128 + 6 * mass + mid, 16, 128);
+            h = 0.31 * mass + 0.3 * mid + 0.17 * strata + 0.23 * grain + 0.19 * grit - 0.33 * fracture;
           }
-          let color = road
-            ? 138 + f * 40 + rough * 13 + 28 * n(u * 128 + f * 0.7, v * 4, 128) + 45 * (rand() - 0.5)
-            : 119 + f * 63 + rough * 16 + 40 * (rand() - 0.5) + 26 * n(u * 64, v * 8, 64);
-          pixels.data.set([color, color, color, 255], k);
-          k += 4;
+          heights[k] = h;
+          const tone = (road ? 158 : 169) + h * 154;
+          pixels.data[4 * k] = tone + grain * 14;
+          pixels.data[4 * k + 1] = tone;
+          pixels.data[4 * k + 2] = tone + 5 - mid * 12;
+          pixels.data[4 * k + 3] = 255;
         }
       g.putImageData(pixels, 0, 0);
-      if (road)
-        for (let i = 0; i < 3800; i++) {
-          let x = rand() * w,
-            y = rand() * w,
-            s = rand() ** 5 * 2 + 0.22;
-          g.fillStyle = 'rgba(15,9,14,.46)';
-          g.fillRect(x, y, s, s * 1.35);
-          g.fillStyle = 'rgba(255,230,200,.42)';
-          g.fillRect(x, y, s, 0.55);
+      if (road) {
+        // Fine angular gravel with a downslope shadow and warm upper facet.
+        for (let i = 0; i < 4200; i++) {
+          const x = rand() * w,
+            y = rand() * w;
+          const r = 0.44 + rand() ** 6 * 3.1;
+          g.fillStyle = 'rgba(20,13,22,.55)';
+          g.beginPath();
+          g.moveTo(x - r, y + r * 0.1);
+          g.lineTo(x - r * 0.12, y - r);
+          g.lineTo(x + r, y - r * 0.55);
+          g.lineTo(x + r * 0.66, y + r * 0.82);
+          g.lineTo(x - r * 0.23, y + r * 1.3);
+          g.fill();
+          g.fillStyle = rand() < 0.07 ? 'rgba(234,125,62,.85)' : 'rgba(255,235,219,.61)';
+          g.beginPath();
+          g.moveTo(x - r, y);
+          g.lineTo(x - r * 0.12, y - r);
+          g.lineTo(x + r, y - r * 0.55);
+          g.lineTo(x - r * 0.22, y - r * 0.24);
+          g.fill();
         }
+      }
     });
-    tex.wrapS = tex.wrapT = T.RepeatWrapping;
-    return tex;
+    // Bake wrap-aware tangent normals, keeping the per-frame shader cost low.
+    const normals = new Uint8Array(size * size * 4);
+    for (let j = 0, k = 0; j < size; j++)
+      for (let i = 0; i < size; i++, k++) {
+        const x = heights[j * size + ((i - 1) & 511)] - heights[j * size + ((i + 1) & 511)];
+        const y = heights[((j + 1) & 511) * size + i] - heights[((j - 1) & 511) * size + i];
+        const m = 127 / Math.sqrt(1 + x * x + y * y);
+        normals.set([128 + x * m, 128 + y * m, 128 + m, 255], 4 * k);
+      }
+    const normalMap = new T.DataTexture(normals, size, size);
+    normalMap.flipY = true;
+    normalMap.anisotropy = 4;
+    return { map: repeat(tex), normalMap: repeat(normalMap) };
   }
-  const ash = surface(true),
-    stone = surface(false);
   const rock = new T.MeshStandardMaterial({
-    map: stone,
+    ...surface(false),
     flatShading: true,
-    roughness: 0.89,
+    roughness: 0.83,
     vertexColors: true,
-    bumpMap: stone,
-    bumpScale: 0.21,
+    normalScale: new T.Vector2(1.42, 1.42),
   });
   const road = new T.MeshStandardMaterial({
-    map: ash,
+    ...surface(true),
+    roughness: 0.79,
     vertexColors: true,
-    roughness: 0.92,
-    bumpMap: ash,
-    bumpScale: 0.13,
     side: T.DoubleSide,
+    normalScale: new T.Vector2(0.85, 0.85),
   });
+
+  // One tile packs cooling-plate boundaries, a velocity field and clinker.
+  const size = 256;
+  const bytes = new Uint8ClampedArray(size * size * 4);
+  for (let j = 0, k = 0; j < size; j++)
+    for (let i = 0; i < size; i++, k += 4) {
+      const u = i / size,
+        v = j / size;
+      const a = n(u * 4, v * 4, 4),
+        b = n(v * 8, u * 8, 8);
+      const detail = n(u * 32, v * 32, 32) + 0.63 * n(u * 64, v * 64, 64) + 0.29 * n(u * 128, v * 128, 128);
+      const plate = fissure(u * 8 + a * 0.76 + detail * 0.13, v * 8 + b * 0.5 + detail * 0.16, 8);
+      bytes[k] = plate * 325;
+      bytes[k + 1] = 128 + 172 * a + 66 * b;
+      bytes[k + 2] = 128 + 190 * n(v * 4 + 32, u * 4 + 32, 4) + 68 * n(u * 16, v * 16, 16);
+      bytes[k + 3] = 128 + 148 * detail;
+    }
+  const fields = repeat(new T.DataTexture(new Uint8Array(bytes.buffer), size, size));
   const lava = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 }, fogColor: { value: new T.Color(0x865453) } },
+    uniforms: { clock: { value: 0 }, fogColor: { value: new T.Color(0x865453) }, fields: { value: fields } },
     side: T.DoubleSide,
-    vertexShader: `varying vec3 wp;varying float dist; void main(){
-   vec4 v=modelMatrix*vec4(position,1.);wp=v.xyz;
-   vec4 q=viewMatrix*v;dist=-q.z;gl_Position=projectionMatrix*q;}`,
-    fragmentShader: `varying vec3 wp;varying float dist;uniform float clock;
-  float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
-  float noise(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
-  void main(){
-   vec2 p=vec2(wp.x+wp.y*.36,wp.z*.67+wp.y*.83)*1.6;
-   p.y+=clock*1.05;
-   p+=noise(p*.85+vec2(clock*.36,0.))*.87;
-   float t=noise(p)+.52*noise(p*2.7+clock*.3)+.25*noise(p*6.2)+.18*noise(p*16.);
-   float v=abs(t-.91);vec3 c=mix(vec3(1.,.91,.37),vec3(1.,.32,.006),smoothstep(.0,.13,v));
-   c=mix(c,vec3(.85,.055,.006),smoothstep(.12,.29,v));
-   c=mix(c,vec3(.145,.066,.089),smoothstep(.29,.38,v));
-   gl_FragColor=vec4(mix(c,vec3(.53,.32,.31),smoothstep(42.,202.,dist)),1.);
-  }`,
+    vertexShader: `varying vec3 surfacePoint;
+      varying float dist;
+      void main(){
+        vec4 v=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          v=instanceMatrix*v;
+        #endif
+        // Omit group translation in texture space so the advancing wave
+        // carries its own glowing crust instead of sliding through it.
+        surfacePoint=mat3(modelMatrix)*v.xyz;
+        vec4 q=modelViewMatrix*v;
+        dist=-q.z;
+        gl_Position=projectionMatrix*q;
+      }`,
+    fragmentShader: `varying vec3 surfacePoint;
+      varying float dist;
+      uniform sampler2D fields;
+      uniform float clock;
+      vec3 flow(vec2 uv, float rate){
+        vec2 st=uv+vec2(0.,rate*clock);
+        vec2 warp=texture2D(fields,st*.83+vec2(.013*clock,0.)).gb-.5;
+        vec4 plates=texture2D(fields,st+.121*warp);
+        vec4 rough=texture2D(fields,st*2.7+.17*warp+vec2(.006,-.028)*clock);
+        float heat=.27-plates.r+.41*warp.x+.26*warp.y+.18*(rough.a-.5);
+        // Dark rafts of cooling basalt, broken by hairline secondary veins.
+        heat=max(heat,.05-1.42*rough.r+.16*warp.x);
+        vec3 c=vec3(.106,.066,.094)+vec3(.18,.085,.065)*plates.a;
+        c=mix(c,vec3(.55,.069,.018),smoothstep(-.19,-.015,heat));
+        c=mix(c,vec3(.98,.19,.012),smoothstep(-.044,.081,heat));
+        c=mix(c,vec3(1.,.51,.045),smoothstep(.032,.246,heat));
+        c=mix(c,vec3(1.,.92,.52),smoothstep(.211,.52,heat+.092*(plates.a-.5)));
+        return c;
+      }
+      void main(){
+        vec3 p=surfacePoint;
+        // The wave has no vertex normals. Use the actual face orientation to
+        // project the flow onto sloping ground, wall faces and waterfall edges.
+        vec3 w=abs(cross(dFdx(p),dFdy(p)));
+        w=w/max(max(max(w.x,w.y),w.z),1e-10);
+        w=w*w*w*w;
+        w/=max(dot(w,vec3(1.)),.00001);
+        vec3 c=flow(p.xz*vec2(.105,.077),.084)*w.y;
+        c+=flow(p.xy*vec2(.132,.066),.18)*w.z;
+        c+=flow(p.zy*vec2(.132,.066),.18)*w.x;
+        gl_FragColor=vec4(mix(c,vec3(.53,.32,.31),smoothstep(42.,202.,dist)),1.);
+      }`,
   });
   const glow = paint(128, (g, s) => {
     let gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64);

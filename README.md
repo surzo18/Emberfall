@@ -1,6 +1,6 @@
-# Emberfall 0.3 · Kaldera
+# Emberfall 0.4 · Kaldera
 
-Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
+Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
 
 ## Prvá jazda
 
@@ -19,7 +19,7 @@ V **Ako hrať** môžeš zapnúť pôvodné ovládanie z verzie 0.2. Vtedy šíp
 | Ďalšie klávesy | Akcia |
 | --- | --- |
 | Podrž B / L | Pohľad dozadu / na dosku |
-| V | Triková kamera, otáčanie z očí alebo stabilný horizont |
+| V | Na zemi prepni medzi plnou rotáciou z očí a stabilným horizontom |
 | Ťahanie myšou | Krátke rozhliadnutie |
 | Esc alebo P | Pauza a pokračovanie |
 | R | Nový pokus |
@@ -29,7 +29,7 @@ Prejazd bránou pridá 3 sekundy a 25 bodov energie. Kryštál pridá 13 bodov e
 
 ## Prvý trik
 
-Na voľnom úseku stlač šípku nadol. Jazdec vyskočí a spraví salto vzad. Predvolená kamera pri triku ukáže celého jazdca a po dopade sa vráti do prvej osoby. Počas rotácie sa spoločne spomalia jazdec, vlna aj časomiera. Stabilný režim zachová bežné tempo a pohľad dopredu.
+Na voľnom úseku stlač šípku nadol. Jazdec vyskočí a spraví salto vzad. Celé salto prebehne z očí jazdca. Uvidíš oblohu, potom lávovú vlnu hore nohami a nakoniec miesto dopadu. Rukavice a doska zostávajú v zábere. Počas rotácie sa spoločne spomalia jazdec, vlna aj časomiera. Stabilný režim zachová bežné tempo a pohľad dopredu a vypne blesky.
 
 Keď biela značka vojde do tyrkysovej zóny, stlač Enter. Za prvé salto s presným dopadom dostaneš 600 bodov. Presný dopad pridá aj energiu a rýchlosť. Na prejazd trate stačí bežné pristátie bez stlačenia.
 
@@ -37,7 +37,7 @@ Rampy ťa vymrštia automaticky. Po odraze skús otočku a počas nej pridaj sal
 
 ## Výzvy
 
-Skús spojiť dva triky v jednom skoku, trikrát presne pristáť počas jednej jazdy alebo dosiahnuť čas pod 1 minútu a 15 sekúnd. Každú výzvu môžeš splniť v inej úspešnej jazde. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.3 má vlastné rekordy.
+Skús spojiť dva triky v jednom skoku, trikrát presne pristáť počas jednej jazdy alebo dosiahnuť čas pod 1 minútu a 15 sekúnd. Každú výzvu môžeš splniť v inej úspešnej jazde. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.4 používa rovnaké úložisko rekordov ako 0.3.
 
 ## Vývoj
 
@@ -46,7 +46,7 @@ Použi Node.js 22 alebo novší. Spusti postupne `npm ci`, `npm test` a `npm run
 - `src/course.js` obsahuje definíciu trate, súradnice, kolízie a pravidlá pohybu. Vzdialenosť je v metroch, bočný posun sa meria od stredu trasy.
 - `src/freestyle.js` riadi let, triky a bodovanie. `src/motion.js` riadi kameru a pohyb jazdca.
 - `src/world.js`, `surfaces.js`, `rider.js`, `deck.js`, `trails.js`, `rescue.js` a `sky.js` vytvárajú scénu, materiály, modely a panorámu.
-- `src/athlete.js` skladá model jazdca a animuje pohyby tela pri trikoch. `src/eruption.js` vytvára lávovú vlnu a rozpadajúce sa časti trate.
+- `src/atmosphere.js` riadi osvetlenie, paru a sopečné blesky. Model pre staršiu externú kameru v `src/athlete.js` zostal v zdrojovom kóde pre ďalšie použitie a nie je súčasťou distribučného súboru 0.4. `src/eruption.js` vytvára lávovú vlnu a rozpadajúce sa časti trate.
 - `src/main.js` prepája vstupy z `src/controls.js` s hrou. `src/sound.js` syntetizuje hudbu a efekty cez Web Audio.
 - Ďalší level môže vychádzať z dát `caldera`. Pri rozšírení bude potrebné doplniť výber trate, názvy v menu, profily terénu, rozloženie kulís a označenie brán. Tie sú zatiaľ prispôsobené Kaldere.
 

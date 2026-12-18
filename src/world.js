@@ -2,8 +2,8 @@ import * as T from 'three';
 import { center, elevation, floor, objects } from './course.js';
 import { paint, random, materials } from './surfaces.js';
 import { rescueCraft } from './rescue.js';
+import { createAtmosphere } from './atmosphere.js';
 import { createSky } from './sky.js';
-import { showAthlete } from './freestyle.js';
 import { createEruption } from './eruption.js';
 import { createMotion } from './motion.js';
 
@@ -18,19 +18,21 @@ export function world(canvas, level) {
     camera = new T.PerspectiveCamera(72, 1, 0.045, 1600);
   scene.add(camera);
   scene.fog = new T.FogExp2(0x995456, 0.0107);
-  scene.add(new T.HemisphereLight(0xffe6ea, 0xff6035, 1.65));
-  const sun = new T.DirectionalLight(0xffb282, 2.2);
+  const hemi = new T.HemisphereLight(0xffe3dc, 0xf84312, 1.53);
+  scene.add(hemi);
+  const sun = new T.DirectionalLight(0xffb476, 2.84);
   sun.position.set(-45, 48, -34);
   scene.add(sun);
-  const rim = new T.DirectionalLight(0x92beff, 0.85);
+  const rim = new T.DirectionalLight(0x88baff, 1.03);
   rim.position.set(1, 1, 1);
   scene.add(rim);
   const sky = createSky(scene),
     M = materials(),
-    motion = createMotion(scene, camera, M.glow);
+    motion = createMotion(scene, camera);
   const rand = random(6234),
     tmp = new T.Object3D();
   const eruption = createEruption(scene, M, level);
+  const atmosphere = createAtmosphere(scene, level);
   const split = (s, x) =>
     level.breaks.some(
       ([start, side, len]) => s >= start && s <= start + len && x * side > 0.5 && Math.abs(x) <= 9.5,
@@ -43,10 +45,40 @@ export function world(canvas, level) {
     yellow = lit(0xff8225),
     cyan = lit(0x58fffd);
   const boxG = new T.BoxGeometry(),
-    plane = new T.PlaneGeometry(),
-    gemG = new T.OctahedronGeometry(1);
-  const gem = solid(0x48fff0, { emissive: 0x00aabd, flatShading: true, metalness: 0.38, roughness: 0.2 });
-  const wire = lit(0xc3fffb, { wireframe: true });
+    plane = new T.PlaneGeometry();
+  // Cut crystal with a bright girdle and a different reflection on each facet.
+  const gemG = new T.LatheGeometry(
+    [
+      [0, -0.8],
+      [0.35, -0.1],
+      [0.38, -0.045],
+      [0.38, 0.04],
+      [0.33, 0.13],
+      [0.12, 0.62],
+      [0, 0.81],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    6,
+  ).toNonIndexed();
+  const facets = [],
+    v = gemG.attributes.position;
+  for (let i = 0; i < v.count; i += 3) {
+    const y = (v.getY(i) + v.getY(i + 1) + v.getY(i + 2)) / 3;
+    const c = new T.Color(Math.abs(y) < 0.05 ? 0xf0fffe : y < 0 ? 0x078aaf : 0x33ffee);
+    for (let j = 0; j < 3; j++) {
+      const factor = 0.43 + 0.53 * Math.cos(i * 0.72) ** 2 + 0.29 * j;
+      facets.push(c.r * factor, c.g * factor, c.b * factor);
+    }
+  }
+  gemG.setAttribute('color', new T.Float32BufferAttribute(facets, 3));
+  const gem = solid(0xffffff, {
+    vertexColors: true,
+    flatShading: true,
+    roughness: 0.17,
+    metalness: 0.22,
+    emissive: 0x005466,
+  });
+  const gemEdges = new T.EdgesGeometry(gemG, 21);
+  const wire = new T.LineBasicMaterial({ color: 0xbfffff, transparent: true, opacity: 0.65 });
   const foglight = (color, opacity) =>
     new T.SpriteMaterial({
       map: M.glow,
@@ -66,7 +98,7 @@ export function world(canvas, level) {
     group.add(sprite);
     return sprite;
   }
-  const shadow = lit(0x0b0512, { transparent: true, map: M.glow, depthWrite: false, opacity: 0.91 });
+
   const rescue = rescueCraft(scene, M.glow);
   const chunks = [],
     bindings = [],
@@ -85,6 +117,30 @@ export function world(canvas, level) {
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geo.computeVertexNormals();
+  // Reserve the high-resolution fractured hulls for prominent outcrops.
+  const outcrops = Array.from({ length: 5 }, (_, k) => {
+    const g = new T.IcosahedronGeometry(1, 4);
+    const pts = g.attributes.position;
+    const c = [];
+    for (let i = 0; i < pts.count; i++) {
+      const x = pts.getX(i),
+        y = pts.getY(i),
+        z = pts.getZ(i);
+      const vein = Math.sin(12 * y + 3 * x + z * 2 + k);
+      const f =
+        1 +
+        0.088 * Math.sin(5 * x + 3 * y + k) * Math.cos(6 * z + k) +
+        0.048 * vein +
+        0.034 * Math.sin(19 * x - 15 * z);
+      const h = Math.min(y * f, 0.72 + 0.09 * x - 0.11 * z) + 0.045 * vein;
+      pts.setXYZ(i, x * f + 0.069 * y, h, z * f);
+      const value = (0.78 + 0.22 * h) * (0.93 + 0.15 * vein);
+      c.push(value + 0.27 * Math.max(0, 0.19 - h), value * 0.99, value * 1.14);
+    }
+    g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+    g.computeVertexNormals();
+    return g;
+  });
   function patch(group, start, end, n, columns, point, mat, omit) {
     const verts = [],
       colors = [],
@@ -181,10 +237,12 @@ export function world(canvas, level) {
     function stone(s, x, w, h, d, y = 0, tint = choose(basalt), tilt = 0) {
       if (split(s, x)) return;
       batch(
-        geo,
+        w > 1.3
+          ? outcrops[((Math.floor(Math.abs(s * 7 + x)) % 2) + Math.abs(start / len)) % outcrops.length]
+          : geo,
         M.rock,
         center(s) + x,
-        floor(s, Math.min(11, Math.abs(x))) + y,
+        floor(s, Math.max(-r, Math.min(r, x))) + y,
         -s,
         w,
         h,
@@ -195,9 +253,10 @@ export function world(canvas, level) {
         tint,
       );
     }
-    function shade(x, y, s, w, d) {
-      batch(plane, shadow, x, y + 0.055, -s, w, d, 1, -Math.PI / 2 - 0.24, 0, 0);
-    }
+    const nearby = events.filter(
+      (o) =>
+        o.s >= start - 20 && o.s < end + 20 && (o.kind === 'rock' || o.kind === 'river' || o.kind === 'ramp'),
+    );
     // Boundaries at ±0.5m and rows every 1.25m coincide with the break meshes.
     const roads = Array.from({ length: 39 }, (_, i) => i * 0.5 - r);
     patch(
@@ -209,9 +268,30 @@ export function world(canvas, level) {
       (s, j) => {
         const x = roads[j],
           a = Math.abs(x) / r;
-        const tint = new T.Color(0x625e70).multiplyScalar((0.89 + 0.14 * rand()) * (1 - 0.63 * a ** 3));
-        tint.r += a ** 8 * 0.54;
-        tint.g += a ** 8 * 0.038;
+        // Bake soft contact shadows and heat into the road mesh. The paired
+        // tracks shift with the slope instead of repeating every texture tile.
+        const track = x - 2.45 * Math.sin(s * 0.056) - 1.5 * Math.sin(s * 0.12);
+        const rut = Math.exp(-((Math.abs(track) - 1.02) ** 2) * 3.1);
+        let shade =
+          (0.94 +
+            0.14 * rand() +
+            0.12 * Math.sin(s * 0.31 + x * 0.46) +
+            0.085 * Math.sin(s * 0.12 - x * 0.5)) *
+          (1 - 0.5 * a ** 3) *
+          (1 - 0.18 * rut);
+        let fire = a ** 5 * (0.43 + 0.095 * Math.sin(s * 0.64 + 3 * x));
+        for (const o of nearby) {
+          const d = s - o.s,
+            dx = x - o.x;
+          if (o.kind === 'river') fire += 0.58 * Math.exp(-Math.max(0, -d, d - o.r) * 0.61);
+          else if (o.kind === 'rock') {
+            const q = ((dx + 0.36 * o.r) ** 2 + (d + o.r * 0.53) ** 2 * 0.67) / o.r ** 2;
+            shade *= 0.26 + 0.74 * T.MathUtils.smoothstep(q, 0.18, 2.4);
+          } else shade *= 1 - 0.54 * Math.exp(-0.125 * (dx * dx + (d + 2.7) ** 2));
+        }
+        const tint = new T.Color(0x69667b).multiplyScalar(shade);
+        tint.r += fire;
+        tint.g += fire * 0.083;
         return [x, floor(s, x), tint, x / 8, s / 9];
       },
       M.road,
@@ -354,9 +434,8 @@ export function world(canvas, level) {
         z = -s;
       const relative = (m, dx, dy, dz, ...v) => block(m, X + dx, Y + dy, z + dz, ...v);
       if (kind === 'rock') {
-        shade(X, Y, s, 6 * radius, 4 * radius);
-        const c = new T.Mesh(geo, M.rock.clone());
-        c.material.color.setHex(0x51474c);
+        const c = new T.Mesh(outcrops[o.index % outcrops.length], M.rock.clone());
+        c.material.color.setHex(0x64565b);
         c.rotation.set(rand() * 0.18, rand() * 3, 0.12);
         c.scale.set(radius, radius * 1.68, radius * 0.91);
         c.position.set(X, Y - 0.38, z);
@@ -376,14 +455,8 @@ export function world(canvas, level) {
         const c = new T.Group();
         group.add(c);
         c.position.set(X, Y + 1.38, z);
-        for (let [g, m, w, h] of [
-          [gemG, gem, 0.38, 0.78],
-          [gemG, wire, 0.43, 0.84],
-        ]) {
-          const a = new T.Mesh(g, m);
-          a.scale.set(w, h, w);
-          c.add(a);
-        }
+        c.add(new T.Mesh(gemG, gem), new T.LineSegments(gemEdges, wire));
+        c.rotation.z = 0.1;
         glow(c, blue, 0, 0, 0, 3.8, 4.2);
         const baseGlow = glow(group, blue, X, Y + 0.16, z, 2.4, 0.51);
         bindings.push({ o, c, y: c.position.y, baseGlow });
@@ -407,12 +480,32 @@ export function world(canvas, level) {
             relative(k % 2 ? white : yellow, side * 8.9, 1.05 + k * 0.6, 0.03, 0.43, 0.3, 0.49);
         }
       } else if (kind === 'ramp') {
-        const a = 5.8;
-        relative(iron, 0, 0.71, 2.7, a, 0.31, 5.6, 0.035, 0, 0);
+        // Follow the bend across the takeoff so the rear lip meets the ash.
+        const yaw = -Math.atan((center(s) - center(s - 5.6)) / 5.6);
+        const pitch = Math.atan((Y + 1.68 - floor(s - 5.6, x)) / 5.6);
+        const launchPad = (m, lateral, d, h, w, height, length, tilt = 0) => {
+          const a = Math.sin(yaw),
+            b = Math.cos(yaw);
+          block(
+            m,
+            X + b * lateral + a * d,
+            Y + 1.72 - d * Math.tan(pitch) + h,
+            z + b * d - a * lateral,
+            w,
+            height,
+            length,
+            pitch,
+            yaw + tilt,
+          );
+        };
+        launchPad(iron, 0, 2.77, -0.16, 5.8, 0.31, 5.7);
+        for (let i = 0; i < 9; i++) launchPad(orange, 0, 0.4 + 0.58 * i, 0.009, 5.34, 0.016, 0.027);
         for (let side of [-1, 1]) {
-          relative(cyan, side * 2.7, 0.89, 2.7, 0.13, 0.08, 5.6, 0.035);
+          launchPad(cyan, side * 2.7, 2.8, 0.05, 0.13, 0.11, 5.68);
+          launchPad(iron, side * 2.56, 0.23, -0.88, 0.28, 1.76, 0.36);
+          launchPad(orange, side * 2.56, 0.22, -0.68, 0.29, 0.26, 0.38);
           for (let j = 0; j < 3; j++)
-            relative(yellow, side * 0.75, 1, 1 + j * 1.55, 1.95, 0.088, 0.29, 0, -side * 0.6);
+            launchPad(yellow, side * 0.77, 1.1 + j * 1.6, 0.089, 1.93, 0.115, 0.29, -side * 0.6);
         }
       } else if (kind === 'bomb') {
         let ring = new T.Mesh(
@@ -469,7 +562,7 @@ export function world(canvas, level) {
     dust,
     new T.PointsMaterial({
       vertexColors: true,
-      size: 0.167,
+      size: 0.148,
       map: M.glow,
       transparent: true,
       opacity: 0.88,
@@ -496,9 +589,13 @@ export function world(canvas, level) {
     eruption(t, p);
     const { x: X, y: Y } = camera.position;
     scene.fog.density = 0.0107 + (p.status === 'ready' ? 0 : Math.max(0, 1 - p.remaining / 18)) * 0.005;
-    sky(t, camera, progress);
+    const flash = atmosphere(t, p, camera);
+    const canyon = T.MathUtils.smoothstep(s, 535, 620) * (1 - T.MathUtils.smoothstep(s, 1115, 1190));
+    sun.intensity = 2.84 - 1.42 * canyon + flash * 0.6;
+    rim.intensity = 1.03 + 0.35 * canyon + flash * 1.85;
+    hemi.intensity = 1.53 - 0.29 * canyon + flash * 0.28;
+    sky(t, camera, progress, flash);
     M.lava.uniforms.clock.value = t;
-    const external = showAthlete(p);
     const behind = p.rear || p.cause || (p.trick && p.cameraMode === 'eyes') ? 175 : 21;
     for (const { start, group } of chunks) group.visible = start + len > s - behind && start < s + 222;
     for (const { o, c, y, ring, baseGlow } of bindings) {
@@ -508,13 +605,13 @@ export function world(canvas, level) {
         // Sink the struck boulder quickly so the rider never gets trapped inside it.
         const impact = p.items[o.sorted].impact;
         c.position.y = impact === undefined ? y : y - 11 * Math.min(1, (p.elapsed - impact) * 10);
-        c.visible = d >= (external ? -0.5 : -o.r) || (behind > 21 && impact === undefined);
+        c.visible = d >= -o.r || (behind > 21 && impact === undefined);
       } else if (!ring) {
         c.visible = baseGlow.visible = !p.items[o.sorted].done;
         c.rotation.y = t * 1.9 + o.s;
         c.position.y = y + 0.114 * Math.sin(t * 3.5 + o.s * 0.14);
       } else {
-        c.visible = d >= (external ? -0.5 : -3) && !p.items[o.sorted].done;
+        c.visible = d >= -3 && !p.items[o.sorted].done;
         c.position.y = y + 1.25 + Math.min(180, Math.max(0, d - 9) ** 1.72 * 0.039);
         c.rotation.set(t * 1.4, t * 2, 0);
         ring.material.color.setHex(Math.sin(t * 15) > 0 ? 0xff3611 : 0xffae33);
@@ -524,7 +621,7 @@ export function world(canvas, level) {
       const j = i * 3;
       positions[j] = X + (((i * 3.73) % 37) - 18.5) + Math.sin(i * 37.31 + t * 0.87) * 3;
       positions[j + 1] = Y + ((i * 17.61 + t * (i % 3 === 0 ? 1.5 : 0.44)) % 21) - 8;
-      positions[j + 2] = -s - 56 + ((s + i * 137.56 + t * 2.7) % 57);
+      positions[j + 2] = -s - 42 + ((s + i * 137.56 + t * 2.7) % 65);
     }
     dust.attributes.position.needsUpdate = true;
     renderer.render(scene, camera);

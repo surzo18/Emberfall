@@ -580,7 +580,7 @@ dialog .cta {
   width: 20px;
   height: 20px;
 }
-#mode[data-camera='show'] svg {
+#mode[data-camera='eyes'] svg {
   color: var(--ice);
 }
 #mode:hover {
@@ -872,10 +872,10 @@ dialog .cta {
 #flight {
   width: clamp(280px, 30vw, 445px);
 }
-.external #flight {
-  bottom: 15%;
+.airborne #flight {
+  bottom: 23%;
 }
-.external #trickname {
+.airborne #trickname {
   font-size: clamp(19px, 2vw, 30px);
 }
 #keys .split {
@@ -913,13 +913,13 @@ dialog .cta {
   #dash {
     bottom: 12%;
   }
-  #hud.external #flight {
+  #hud.airborne #flight {
     bottom: 22%;
   }
-  .external #dash {
+  .airborne #dash {
     bottom: 11%;
   }
-  .external #warning {
+  .airborne #warning {
     top: 18%;
   }
   #warning {
@@ -932,11 +932,11 @@ dialog .cta {
     margin-top: 8px;
     font-size: 12px;
   }
-  #hud.external #flight {
+  #hud.airborne #flight {
     bottom: 3%;
     padding: 5px;
   }
-  #hud.external #dash {
+  #hud.airborne #dash {
     display: none;
   }
   #warning {
@@ -945,12 +945,12 @@ dialog .cta {
   }
 }
 
-.external #warning {
+.airborne #warning {
   top: 16%;
   font-size: clamp(16px, 2.1vw, 28px);
 }
 @media (max-height: 550px) {
-  .external #warning {
+  .airborne #warning {
     top: 22%;
     font-size: 16px;
   }

@@ -33,7 +33,6 @@ export function freshStyle() {
     comboBest: 0,
     styleStreak: 0,
     touchdown: -10,
-    stuntEnd: -10,
     compress: 0,
     tuck: 0,
     bail: 0,
@@ -86,7 +85,6 @@ export function fly(p, k, dt, emit) {
 }
 export function land(p, emit) {
   p.touchdown = p.elapsed;
-  if (p.combo.length || p.trick) p.stuntEnd = p.elapsed;
   const failed = p.trick !== null || p.spoiled;
   const perfect = p.brace === true && !failed;
   p.shake = Math.max(p.shake, failed ? 0.76 : perfect ? 0.12 : 0.35);
@@ -130,14 +128,16 @@ export function suspension(p, dt, glance) {
 export function timeScale(p) {
   return p.trick && !p.spoiled && !p.stable ? 0.56 : 1;
 }
-export function showAthlete(p) {
-  return p.cameraMode === 'show' && (p.trick !== null || p.combo.length > 0 || p.elapsed - p.stuntEnd < 0.13);
-}
 export function rotation(p) {
   const move = moves[p.trick];
-  if (!move) return { spin: 0, flip: 0 };
-  const u = Math.min(1, p.spinTime / move.duration);
-  // Preserve angular speed in mid-air. Ease takeoff and spotting the landing.
-  const phase = 2 * Math.PI * (u - 0.065 * Math.sin(2 * Math.PI * u));
-  return { spin: phase * move.yaw, flip: phase * move.pitch };
+  if (!move || p.stable) return { spin: 0, flip: 0 };
+  const available = p.spinTime + p.airLeft;
+  // A late attempt cannot physically complete. Pull out before touchdown
+  // instead of snapping an inverted head back to the horizon in one frame.
+  const short = available < move.duration - 1e-8;
+  const u = Math.min(1, p.spinTime / Math.max(1e-6, short ? available : move.duration));
+  const phase = short
+    ? 0.84 * (available / move.duration) ** 2 * Math.sin(Math.PI * u) ** 2
+    : Math.PI * 2 * (u - Math.sin(Math.PI * 2 * u) * 0.124);
+  return { spin: move.yaw * phase, flip: move.pitch * phase };
 }

@@ -2,10 +2,12 @@ import * as THREE from 'three';
 
 // A cylindrical panorama, in radians horizontally and fractions of the
 // cylinder radius vertically. Draw the turbulent parts once at load time.
-const W = 3200,
-  H = 1536,
-  scale = 820;
-const X = W / 2 + 330,
+const W = 4096,
+  H = 1024,
+  scale = 820,
+  horizontal = W / (2 * Math.PI),
+  ratio = horizontal / scale;
+const X = W / 2 + 330 * ratio,
   Y = 484,
   horizon = Y + 64;
 
@@ -49,17 +51,24 @@ function atmosphere() {
   const g = canvas.getContext('2d', { alpha: false });
   const data = g.createImageData(W, H);
   const bytes = data.data;
-  for (let x = 0; x < W; x++) {
-    const dx = x - X;
+  // Paint an overlapping strip for a periodic noise field, including the
+  // distant ridgelines. The rear view has its own full hemisphere.
+  const blend = 224;
+  for (let x = 0; x < W + blend; x++) {
+    const dx = (x - X) / ratio;
+    const px = 1930 + dx;
+    const windward = clamp((x - W) / blend);
+    const seam = windward * windward * (3 - 2 * windward);
+    const night = clamp((Math.abs(dx) - 730) / 1540);
     const sun = Math.exp(-(((dx + 402) / 290) ** 2));
     const silhouette =
       Y -
       2 +
       Math.min(390, Math.max(0, Math.abs(dx) - 28) * 0.52) +
-      fb(x * 0.039, 24) * 9 +
-      fb(x * 0.008, 12) * 29 * clamp(Math.abs(dx) / 180);
+      fb(px * 0.039, 24) * 9 +
+      fb(px * 0.008, 12) * 29 * clamp(Math.abs(dx) / 180);
     const ranges = [0, 1, 2, 3].map(
-      (i) => Y + 74 + i * 62 + fb(x * 0.005, 56 + i * 8) * 115 + fb(x * 0.026, 44 + i) * 13,
+      (i) => Y + 74 + i * 62 + fb(px * 0.005, 56 + i * 8) * 115 + fb(px * 0.026, 44 + i) * 13,
     );
     for (let y = 0; y < H; y++) {
       let r = 47,
@@ -67,7 +76,7 @@ function atmosphere() {
         b = 55;
       if (y < 800) {
         const d = Y - y;
-        const nx = x * 0.0044 + (y - 420) * 0.0015;
+        const nx = px * 0.0044 + (y - 420) * 0.0015;
         const ny = y * 0.0127;
         const turbulence = fb(nx, ny);
         const cloud = fb(nx * 1.3 + turbulence * 0.5, ny * 1.32 + turbulence * 0.8);
@@ -84,20 +93,27 @@ function atmosphere() {
         r += (30 + smokeHeat * 130 + cloud * 53 + rim * 92 - r) * mass;
         gr += (21 + smokeHeat * 42 + cloud * 30 + rim * 33 - gr) * mass;
         b += (43 + smokeHeat * 18 + cloud * 31 + rim * 16 - b) * mass;
+        // Sunlight refracted through the ash layer behind the near peaks.
+        const limb = ((dx + 392) / 25) ** 2 + ((d - 9) / 25) ** 2;
+        const solar = (clamp(1.4 - limb) + 0.24 * Math.exp(-limb * 0.084)) * (0.05 + shade);
+        r += 155 * solar;
+        gr += 147 * solar;
+        b += 128 * solar;
         if (d >= -12 && Math.abs(dx) < 485) {
           // A tilted column of ash, lit from within by the vent.
           const h = Math.max(0, d);
           const cx = dx - Math.pow(h, 0.995) * 0.45;
-          const turb = fb(x * 0.013, y * 0.013);
-          const edge = Math.abs(cx + turb * 43 + n(x * 0.007, y * 0.008) * 70);
+          const turb = fb(px * 0.013, y * 0.013);
+          const edge = Math.abs(cx + turb * 43 + n(px * 0.007, y * 0.008) * 70);
           const radius = 40 + h * 0.38 + Math.max(0, h - 120) * 1.3;
-          const smoke = clamp((radius + cloud * 22 - edge) / 16);
-          const light = clamp(0.26 + turb * 0.91 + cloud * 0.3);
+          const smoke = clamp((radius + cloud * 22 - edge) / 16) * clamp((485 - Math.abs(dx)) * 0.016);
+          const billows = fb(px * 0.026 + turb, y * 0.028 - turb);
+          const light = clamp(0.26 + turb * 0.91 + cloud * 0.3 + billows * 0.32);
           const hot = clamp(1.15 - h * 0.0054 - Math.abs(dx) * 0.0028);
           const blaze = hot * hot;
-          r += (36 + light * 31 + blaze * (122 + light * 230) - r) * smoke;
-          gr += (22 + light * 25 + blaze * (18 + light * 83) - gr) * smoke;
-          b += (46 + light * 21 + blaze * 4 - b) * smoke;
+          r += (26 + light * 45 + blaze * (122 + light * 230) - r) * smoke;
+          gr += (18 + light * 30 + blaze * (18 + light * 83) - gr) * smoke;
+          b += (39 + light * 28 + blaze * 4 - b) * smoke;
         }
       }
       for (let i = 0; i < 4; i++)
@@ -111,7 +127,7 @@ function atmosphere() {
         const height = y - Y;
         const a = dx / (height + 91);
         const edge = clamp((height - 145) * 0.006);
-        const sn = fb(x * 0.034, y * 0.04);
+        const sn = fb(px * 0.034, y * 0.04);
         const ridge = fb(a * 14 + sn * 0.13, y * 0.015);
         const ridgeSide = n(a * 8, y * 0.008);
         const rock = clamp(0.23 + ridge * 0.75 + ridgeSide * 0.36 + sn * 0.25 + rand() * 0.1);
@@ -124,15 +140,22 @@ function atmosphere() {
         gr += (19 + l * 52 + glow * glow * 25 + edge * 16 + rim * 22 - gr) * (1 - fade);
         b += (38 + l * 44 + edge * 15 + rim * 8 - b) * (1 - fade);
       }
-      const k = (y * W + x) * 4;
+      const k = (y * W + (x % W)) * 4;
+      // The opposite horizon lies in the shadow of the eruption column.
+      r *= 1 - night * 0.53;
+      gr *= 1 - night * 0.31;
+      b += 16 * night;
       const grain = rand() * 4 - 2;
-      bytes[k] = r + grain;
-      bytes[k + 1] = gr + grain;
-      bytes[k + 2] = b + grain;
+      bytes[k] = (r + grain) * (1 - seam) + seam * bytes[k];
+      bytes[k + 1] = (gr + grain) * (1 - seam) + seam * bytes[k + 1];
+      bytes[k + 2] = (b + grain) * (1 - seam) + seam * bytes[k + 2];
       bytes[k + 3] = 255;
     }
   }
   g.putImageData(data, 0, 0);
+  g.translate(X, 0);
+  g.scale(ratio, 1);
+  g.translate(-X, 0);
   g.globalCompositeOperation = 'lighter';
   function halo(x, y, w, h, color) {
     g.save();
@@ -193,14 +216,43 @@ function atmosphere() {
   for (let i = 0; i < 75; i++) {
     halo(X + rand() * 1130 - 565, Y + 170 + rand() * 165, 70 + rand() * 210, 5 + rand() * 39, '#ee513615');
   }
-  return new THREE.CanvasTexture(canvas);
+  // Distant suspended ash bridges the far slope and the silhouetted ridges.
+  g.globalCompositeOperation='source-over';
+  for(let i=0;i<160;i++){
+    halo(X + rand()*1250-625, Y+186+rand()*173,76+rand()*152,13+rand()*29,'#cf79672a');
+  }
+  const panorama = new THREE.CanvasTexture(canvas);
+  panorama.wrapS = THREE.RepeatWrapping;
+  // A separate advected ash layer spans the zenith. Store density and
+  // turbulence independently so lighting can move through the billows.
+  const size = 768;
+  const noise = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const u = (i % size) / size,
+      v = Math.floor(i / size) / size;
+    const mass = fb(24 * u, 24 * v);
+    const wisps = fb(38 * u + mass * 0.85, 36 * v + mass * 0.64);
+    noise[4 * i] = 255 * clamp(0.5 + mass * 0.72);
+    noise[4 * i + 1] = 255 * clamp(0.5 + wisps * 0.78);
+    noise[4 * i + 2] = 255 * clamp(0.5 + fb(7 * u, 7 * v) * 0.89);
+    noise[4 * i + 3] = 255;
+  }
+  const ceiling = new THREE.DataTexture(noise, size, size);
+  ceiling.magFilter = THREE.LinearFilter;
+  ceiling.minFilter = THREE.LinearMipmapLinearFilter;
+  ceiling.generateMipmaps = true;
+  ceiling.needsUpdate = true;
+  return { panorama, ceiling };
 }
 
 export function createSky(scene) {
   const sky = new THREE.Group();
   scene.add(sky);
+  const { panorama, ceiling } = atmosphere();
   const uniforms = {
-    skyMap: { value: atmosphere() },
+    skyMap: { value: panorama },
+    cloudMap: { value: ceiling },
+    flash: { value: 0 },
     clock: { value: 0 },
     progress: { value: 0 },
   };
@@ -219,25 +271,47 @@ export function createSky(scene) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: `
-      uniform sampler2D skyMap;
-      uniform float clock,progress;
+      uniform sampler2D skyMap, cloudMap;
+      uniform float clock,progress,flash;
       varying vec3 vDir;
       void main(){
-        vec3 dir=vDir/max(length(vDir.xz),.001);
-        // Fold the rear panorama continuously onto its outer cloud banks.
+        vec3 ray=normalize(vDir);
+        vec3 dir=ray/max(length(ray.xz),.001);
         float angle=atan(dir.x,-dir.z);
-        float back=smoothstep(1.33,3.141593,abs(angle));
-        vec2 p=vec2(mix(angle,1.58,back),-dir.y)*${scale}.+vec2(${W / 2}.,${horizon}.);
-        vec2 d=(p-vec2(${X}.,${Y}.))*.01;
+        vec2 p=vec2(angle*${horizontal}+${W / 2}.,${horizon}.-dir.y*${scale}.);
+        vec2 d=(p-vec2(${X},${Y}.))*.01;
         float t=clock*2.7;
-        p.x+=sin(d.y*3.-t*.36)*min(15.,max(-d.y-.2,0.)*4.);
-        vec3 c=texture2D(skyMap,vec2(p.x/${W}.,1.-p.y/${H}.)).rgb;
+        float loft=smoothstep(.01,.95,-d.y)*exp(-d.x*d.x*.17);
+        p.x+=sin(d.y*3.-t*.36)*loft*7.;
+        p.y+=(sin(d.x*2.9-t*.49)*4.+sin(d.y*4.+t*.73)*3.)*loft;
+        vec2 uv=vec2(p.x/${W}.,1.-p.y/${H}.);
+        // Keep texture derivatives local across the +/- pi wrap.
+        vec2 gx=dFdx(uv), gy=dFdy(uv);
+        gx.x-=round(gx.x);
+        gy.x-=round(gy.x);
+        vec3 c=textureGrad(skyMap,uv,gx,gy).rgb;
         float pulse=.48+.22*sin(t)+.15*sin(t*3.)+.15*sin(t*5.22);
         float heat=exp(-dot(d,d)*.54);
         float flame=smoothstep(.84,1.,c.r)*smoothstep(.2,.48,c.g)*(1.-smoothstep(.14,.27,c.b))*exp(-.51*dot(d,d));
         c+=heat*vec3(.39,.17,.025)*(pulse+.3*progress);
         c+=vec3(.2,.29,.04)*flame*(.5+.5*sin(p.y*.19+p.x*.15-t*1.6))*step(0.,d.y);
-        c=mix(c,vec3(.118,.081,.151),smoothstep(.42,.85,normalize(vDir).y));
+        // Stereographic coverage avoids a pole singularity during flips.
+        if(ray.y>.125){
+          vec2 pos=.5 + ray.xz*(.45/(1.+ray.y));
+          vec2 drift=.016*vec2(sin(.09*clock),cos(.07*clock));
+          vec3 a=texture2D(cloudMap,pos+drift).rgb;
+          vec3 b=texture2D(cloudMap,pos*.84+.08-drift*1.35+.026*(a.rb-.5)).rgb;
+          float density=dot(a,vec3(.36,.22,.33))+.23*b.g-.105*b.r;
+          float ash=smoothstep(.2,.82,density);
+          float billow=1.-smoothstep(.015,.16,abs(density-.45));
+          float edge=pow(1.-ray.y,2.);
+          float plume=pow(max(0.,dot(ray,vec3(.4,.42,-.815))),8.);
+          vec3 clouds=mix(vec3(.067,.058,.115),vec3(.25,.191,.275),ash);
+          clouds+=vec3(.55,.18,.078)*(edge+.54*plume)*(.16+.48*ash+billow*(.17+.28*b.g));
+          clouds+=vec3(.51,.42,.49)*flash*(.15+.68*ash);
+          c=mix(c,clouds,smoothstep(.23,.52,ray.y));
+        }
+        c+=flash*vec3(.22,.15,.13)*exp(-.19*dot(d,d));
         gl_FragColor=vec4(c,1.);
       }`,
     }),
@@ -247,13 +321,26 @@ export function createSky(scene) {
   sky.add(sphere);
 
   const rand = randomSource(),
-    count = 560;
+    particles = 560,
+    trails = 32,
+    segments = 28,
+    count = particles + trails * segments;
   const xyz = new Float32Array(count * 3),
     velocity = new Float32Array(count * 4);
-  const ventAngle = (X - W / 2) / scale;
+  const ventAngle = (X - W / 2) / horizontal;
   const radius = 720;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < particles; i++) {
     velocity.set([rand(), rand() * 2 - 1, rand() ** 2, rand() * 2 - 1], 4 * i);
+  }
+  // Trailing points sample earlier positions on each molten fragment's
+  // ballistic path. They share the original draw call with the vent sparks.
+  for (let i = 0; i < trails; i++) {
+    const v = [rand(), (i % 2 ? 1 : -1) * (0.35 + rand() * 0.65), 0.37 + rand() * 0.63, rand() * 2 - 1];
+    for (let j = 0; j < segments; j++) {
+      const index = particles + i * segments + j;
+      velocity.set(v, 4 * index);
+      xyz[3 * index] = (j + 1) / segments;
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(xyz, 3));
@@ -272,13 +359,20 @@ export function createSky(scene) {
       void main(){
         vec4 v=velocity;
         float age=fract(clock/(1.3+2.6*v.z)+v.x);
+        float tail=position.x;
+        float ignite=smoothstep(tail*.045,tail*.045+.016,age);
+        age=max(0.,age-tail*.045);
         float a=${ventAngle}+v.w*.032+v.y*age*(.145+.36*v.z);
         float h=4.*age*(1.-age)*(.027+.23*v.z)*(1.+.21*progress)-age*age*(.09+.18*v.z);
-        float fade=1.-smoothstep(.72,1.,age);
+        float fade=(1.-smoothstep(.72,1.,age))*ignite;
         color=vec3(1.,.51-.37*age,.065)*fade;
         vec3 p=vec3(sin(a),${(horizon - Y) / scale}+h,-cos(a))*${radius}.;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
         gl_PointSize=(1.25+3.1*pow(v.x,5.))*fade;
+        if(tail>0.){
+          color=mix(vec3(1.,.75,.22),vec3(.75,.11,.015),smoothstep(.04,.31,tail))*fade*(1.-tail);
+          gl_PointSize=(1.6+3.5*pow(1.-tail,5.))*fade;
+        }
       }`,
       fragmentShader: `
       varying vec3 color;
@@ -291,7 +385,8 @@ export function createSky(scene) {
   ejecta.frustumCulled = false;
   ejecta.renderOrder = -9998;
   sky.add(ejecta);
-  return (time, camera, progress = 0) => {
+  return (time, camera, progress = 0, flash = 0) => {
+    uniforms.flash.value = flash;
     sky.position.copy(camera.position);
     uniforms.clock.value = time;
     uniforms.progress.value = progress;

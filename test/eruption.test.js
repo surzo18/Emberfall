@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { action, controls } from '../src/controls.js';
 import { fresh, step, caldera } from '../src/course.js';
-import { moves, rotation, showAthlete, timeScale } from '../src/freestyle.js';
+import { moves, rotation, timeScale } from '../src/freestyle.js';
 const dt = 1 / 120;
 function run(extra = {}) {
-  return { ...fresh(), status: 'ride', speed: 30, cameraMode: 'show', ...extra };
+  return { ...fresh(), status: 'ride', speed: 30, cameraMode: 'eyes', ...extra };
 }
 test('arrows trigger opposite rotations while the left hand can continue carving and boosting', () => {
   for (const [arrow, move] of Object.entries({
@@ -19,7 +19,7 @@ test('arrows trigger opposite rotations while the left hand can continue carving
     assert.ok(k.boost && k.steer === 1 && !k.brake);
     assert.equal(action(arrow, false), move);
     step(p, { ...k, trick: action(arrow, false) }, dt);
-    assert.ok(p.air > 0 && showAthlete(p) && timeScale(p) < 1);
+    assert.ok(p.air > 0 && timeScale(p) < 1);
     const m = moves[move];
     while (p.spinTime < m.duration / 2) step(p, k, dt);
     const r = rotation(p);
@@ -27,7 +27,7 @@ test('arrows trigger opposite rotations while the left hand can continue carving
     assert.ok(Math.abs(r.flip - Math.PI * m.pitch) < 0.17);
     for (let i = 0; i < 130; i++) step(p, {}, dt);
     assert.equal(p.score, m.value);
-    assert.ok(!showAthlete(p) && timeScale(p) === 1);
+    assert.ok(timeScale(p) === 1);
   }
   assert.equal(action('Enter', false), 'jump');
   assert.equal(action('Space', false), 'jump');

@@ -2,35 +2,13 @@ import * as T from 'three';
 import { createDeck } from './deck.js';
 import { createRider } from './rider.js';
 import { createTrails } from './trails.js';
-import { createAthlete } from './athlete.js';
-import { rotation, showAthlete } from './freestyle.js';
+import { rotation } from './freestyle.js';
 import { center, floor, elevation } from './course.js';
 
-export function createMotion(scene, camera, glow) {
+export function createMotion(scene, camera) {
   const hands = new T.Group();
   camera.add(hands);
   const rider = createRider(hands);
-  const athlete = createAthlete();
-  const pivot = new T.Group(),
-    body = new T.Group();
-  scene.add(pivot);
-  pivot.add(body);
-  body.add(athlete.root);
-  // Project a soft contact shadow onto the actual road profile below the board.
-  const shade = new T.Mesh(
-    new T.PlaneGeometry(1, 1, 6, 8),
-    new T.MeshBasicMaterial({
-      map: glow,
-      transparent: true,
-      color: 0x100916,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-  );
-  shade.frustumCulled = false;
-  scene.add(shade);
-  const target = new T.Vector3(),
-    arm = new T.Vector3();
   const trails = createTrails(scene, camera);
   const deck = createDeck();
   // The short focal distance keeps view-model geometry clear of rocks on the course.
@@ -38,8 +16,7 @@ export function createMotion(scene, camera, glow) {
   rig.scale.setScalar(0.32);
   camera.add(rig);
   rig.add(deck.root);
-  const forward = new T.Quaternion(),
-    tilt = new T.Euler();
+  const neck = new T.Vector3();
   return function motion(t, p, look) {
     const { s, x, air, speed, lean, shake, boost, hit, tuck, brake, compress, glance, bail } = p;
     const intro = p.status === 'ready';
@@ -50,6 +27,8 @@ export function createMotion(scene, camera, glow) {
     const { spin, flip } = rotation(p);
     const torque = Math.sin(spin),
       arc = Math.sin(flip);
+    const inverted = (1 - Math.cos(flip)) * 0.5;
+    const winding = (1 - Math.cos(spin)) * 0.5;
     const rocking = Math.sin(s * 0.64) * 0.009 + Math.sin(s * 1.35) * 0.005;
     const vibration = power * shake * 0.052;
     const glancePitch = Math.min(1.18, glance * 1.17 - look.y);
@@ -77,32 +56,28 @@ export function createMotion(scene, camera, glow) {
           0.057 * arc +
           0.13 * bail * Math.sin(10 * bail)) +
       vibration * Math.cos(36 * t);
-    camera.rotation.set(
-      pitch + vibration * Math.sin(95 * t) * 0.28,
-      yaw + (intro ? 0.07 * Math.sin(t * 0.12) : -0.096 * lean - 0.006 * p.vx) + look.x,
-      roll,
-      'YXZ',
-    );
-    if (p.trick && p.cameraMode === 'eyes') {
-      // Turns rotate about the slope normal, somersaults about the shoulder axis.
-      forward.setFromEuler(tilt.set(-pitch, 0, 0, 'YXZ'));
-      camera.quaternion.multiply(forward);
-      forward.setFromEuler(tilt.set(pitch + flip, spin, 0, 'YXZ'));
-      camera.quaternion.multiply(forward);
+    // Compose world heading, local slope, body rotation and gaze in that order.
+    // Quaternion composition keeps the helmet continuous through the zenith.
+    const heading = yaw + (intro ? 0.07 * Math.sin(t * 0.12) : -0.096 * lean - 0.006 * p.vx);
+    camera.rotation.set(incline, heading, 0, 'YXZ');
+    if (spin || flip) {
+      // The rider's eyes follow an arc about the tucked shoulders.
+      neck
+        .set(0.13 * torque, -0.94 * inverted, 0.47 * arc + 0.18 * winding)
+        .applyQuaternion(camera.quaternion);
+      camera.position.add(neck);
+      camera.rotateY(spin);
+      camera.rotateX(flip);
     }
+    camera.rotateY(look.x);
+    camera.rotateX(pitch - incline + vibration * Math.sin(95 * t) * 0.28);
+    camera.rotateZ(roll);
     camera.fov =
       (intro ? 68 : 72) +
       power * (speedRatio * 5 + 5 * boost + 1.6 * tuck) +
       Math.max(0, 1.2 - camera.aspect) * 12;
-    const external = showAthlete(p);
-    const rear = p.cause === 'wave' || (p.rear && !external && !p.trick);
-    pivot.visible = external && !rear;
-    shade.visible =
-      pivot.visible &&
-      !p.items.some(
-        (o) => (o.kind === 'river' || (o.kind === 'break' && x * o.x > 0.5)) && s >= o.s && s < o.s + o.r,
-      );
-    hands.visible = rig.visible = !external && !rear;
+    const rear = p.cause === 'wave' || (p.rear && !p.hang);
+    hands.visible = rig.visible = !rear;
     if (rear) {
       // Look along the actual bend toward the flow.
       const back = Math.min(42, Math.max(6, s - p.wave));
@@ -111,44 +86,17 @@ export function createMotion(scene, camera, glow) {
       } else camera.position.y += 0.6;
       camera.lookAt(center(s - back), elevation(s - back) + 3.2, -s + back);
       camera.fov = 70;
-    } else if (external) {
-      const height = 0.88 - 0.16 * tuck;
-      pivot.position.set(center(s) + x, floor(s, x) + height + air + 0.085, -s);
-      pivot.rotation.set(incline, yaw - 0.024 * p.vx, -lean * 0.13, 'YXZ');
-      // Keep the centre of mass on a ballistic trajectory as the board flips overhead.
-      body.rotation.set(flip, spin, -0.12 * torque + 0.08 * arc, 'YXZ');
-      athlete.root.position.y = -height;
-      athlete.update(t, p);
-      if (shade.visible) {
-        const { uv, position } = shade.geometry.attributes;
-        const cs = Math.cos(spin),
-          sn = Math.sin(spin);
-        for (let i = 0; i < position.count; i++) {
-          const a = (uv.getX(i) - 0.5) * (2.2 + air * 0.52),
-            b = (uv.getY(i) - 0.5) * (4.1 + air * 0.34);
-          const lateral = x + a * cs + b * sn,
-            distance = s - b * cs + a * sn;
-          position.setXYZ(i, center(distance) + lateral, floor(distance, lateral) + 0.05, -distance);
-        }
-        position.needsUpdate = true;
-        shade.material.opacity = 0.93 - 0.125 * air;
-      }
-      const hand = 1 - 2 * T.MathUtils.smoothstep(x, 3.8, 7.2);
-      const scale = Math.max(1, 0.86 / camera.aspect);
-      const side = hand * (1.35 + 0.68 * Math.sin(flip / 2) ** 2);
-      arm
-        .set(side, 0.41 + 0.16 * tuck, Math.sqrt(15 - side * side))
-        .multiplyScalar(scale)
-        .applyEuler(tilt.set(incline, yaw, 0, 'YXZ'));
-      camera.position.copy(pivot.position).add(arm);
-      target.copy(pivot.position);
-      target.y -= 0.21 * scale;
-      camera.lookAt(target);
-      camera.fov = 54 + 2 * boost;
     }
     camera.updateProjectionMatrix();
     const viewAngle =
-      (intro ? 0.23 : 0.26) + glancePitch + 0.08 * tuck + 0.045 * brake + 0.027 * compress + 0.036 * arc;
+      (intro ? 0.23 : 0.26) +
+      glancePitch +
+      0.08 * tuck +
+      0.045 * brake +
+      0.027 * compress +
+      0.036 * arc +
+      0.105 * inverted +
+      0.046 * winding;
     rig.rotation.set(viewAngle, -look.x - 0.21 * lean + 0.17 * torque, -lean * 0.084 + torque * 0.11, 'YXZ');
     const eyeHeight = 1.41 - 0.16 * tuck - 0.086 * brake - 0.08 * compress;
     const inspect = T.MathUtils.smoothstep(glancePitch, 0.12, 1.12);
@@ -158,11 +106,11 @@ export function createMotion(scene, camera, glow) {
     deck.root.position.set(
       0.044 - 0.09 * lean + 0.045 * torque,
       -eyeHeight,
-      -0.275 + 0.44 * inspect + 0.135 * tuck,
+      -0.275 + 0.44 * inspect + 0.135 * tuck - 0.12 * inverted,
     );
     deck.root.rotation.set(
       0.03 + 0.1 * tuck * Math.sign(p.vy) * Math.min(1, Math.abs(p.vy) / 9) + 0.11 * arc,
-      -0.082 - twist - 0.016 * p.vx + 0.27 * torque,
+      -0.082 - twist - 0.016 * p.vx + 0.27 * torque - 0.25 * winding,
       -0.17 * lean + 0.135 * torque,
       'YXZ',
     );
@@ -178,6 +126,8 @@ export function createMotion(scene, camera, glow) {
       glance,
       torque,
       arc,
+      inverted,
+      winding,
       aspect: camera.aspect,
       fov: camera.fov,
     });

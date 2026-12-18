@@ -248,7 +248,7 @@ export function createRider(camera) {
   camera.add(...arms);
   return function update(
     time,
-    { lean, speed, air, boost, hit, brake, compress, glance, torque, arc, aspect, fov },
+    { lean, speed, air, boost, hit, brake, compress, glance, torque, arc, inverted, winding, aspect, fov },
   ) {
     const height = Math.tan((fov * Math.PI) / 360);
     const spread = Math.min(aspect, 2.1);
@@ -266,14 +266,22 @@ export function createRider(camera) {
         hit * 0.105 -
         boost * 0.063 +
         wave +
-        arc * 0.14 +
+        arc * 0.105 +
+        inverted * 0.19 +
+        winding * 0.07 +
         brake * 0.065 +
         compress * 0.105 +
         glance * 0.13;
       arm.scale.set(side * size, size, size);
       arm.position.set(
         side *
-          (0.797 - lift * 0.055 + hit * 0.025 - glance * 0.18 - 0.09 * Math.abs(torque)) *
+          (0.797 -
+            lift * 0.055 +
+            hit * 0.025 -
+            glance * 0.18 -
+            0.09 * Math.abs(torque) -
+            0.22 * inverted -
+            0.08 * winding) *
           height *
           spread *
           depth,
@@ -283,7 +291,7 @@ export function createRider(camera) {
       arm.rotation.set(
         0.2 + wave * 2 + up * 0.35 - 0.3 * arc - 0.18 * glance + side * 0.035,
         side * (0.17 + bank * 0.18),
-        side * (0.54 + bank * 0.26 + lift * 0.16),
+        side * (0.54 + bank * 0.26 + lift * 0.16 + inverted * 0.58),
         'YXZ',
       );
     });

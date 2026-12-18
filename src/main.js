@@ -1,5 +1,5 @@
 import { action, controls } from './controls.js';
-import { moves, perfectWindow, timeScale, showAthlete } from './freestyle.js';
+import { moves, perfectWindow, timeScale } from './freestyle.js';
 import { caldera, fresh, step } from './course.js';
 import { world } from './world.js';
 import { createSound } from './sound.js';
@@ -23,10 +23,10 @@ let p = fresh(),
   best = 0,
   styleBest = 0,
   trick = null,
-  cameraMode = 'show',
+  cameraMode = 'eyes',
   classic = false,
   medals = 0;
-const cameras = { show: 'Triková kamera', eyes: 'Z očí', steady: 'Stabilná' };
+const cameras = { eyes: 'Z očí · 360°', steady: 'Stabilná' };
 const goals = [
   ['2 triky v skoku', (p) => p.comboBest >= 2],
   ['3 presné dopady', (p) => p.perfects >= 3],
@@ -37,7 +37,7 @@ const records = 'emberfall-03-' + caldera.id;
 try {
   best = Number(localStorage.getItem(records)) || 0;
   styleBest = Number(localStorage.getItem(records + '-style')) || 0;
-  const saved = localStorage.getItem('ef-camera-03');
+  const saved = localStorage.getItem('ef-camera-04');
   if (Object.hasOwn(cameras, saved)) cameraMode = saved;
   classic = localStorage.getItem('ef-classic') === 'true';
   medals = Number(localStorage.getItem(records + '-medals')) || 0;
@@ -55,11 +55,15 @@ function applyMode() {
 }
 applyMode();
 $('mode').onclick = () => {
+  if (p.hang && (p.status === 'ride' || p.status === 'pause')) {
+    $('mode').blur();
+    return;
+  }
   const options = Object.keys(cameras);
   cameraMode = options[(options.indexOf(cameraMode) + 1) % options.length];
   applyMode();
   try {
-    localStorage.setItem('ef-camera-03', cameraMode);
+    localStorage.setItem('ef-camera-04', cameraMode);
   } catch {}
   if (p.status === 'ride') toast(cameras[cameraMode], 1);
   $('mode').blur();
@@ -324,7 +328,8 @@ function hud(dt) {
   const lead = Math.max(0, Math.ceil(p.s - p.wave));
   show('gap', lead + ' m');
   $('chase').classList.toggle('danger', lead < 30);
-  $('hud').classList.toggle('external', showAthlete(p));
+  $('hud').classList.toggle('rotating', !!p.trick && !p.stable);
+  $('hud').classList.toggle('airborne', !!p.hang);
   show('points', points(p.score));
   const streak = Math.min(p.styleStreak, 3);
   show('mult', streak ? '×' + (1 + streak * 0.25).toLocaleString('sk-SK') : '');
@@ -399,7 +404,7 @@ function hud(dt) {
       : bomb
         ? 'Padajúci balvan'
         : '';
-  if (p.rear && !showAthlete(p) && !p.trick) warning = lead > 165 ? 'Vlna ďaleko za tebou' : 'Pohľad dozadu';
+  if (p.rear && !p.hang) warning = lead > 165 ? 'Vlna ďaleko za tebou' : 'Pohľad dozadu';
   else if (!warning && lead < 23 && !p.hang) warning = p.energy > 3 ? 'Vlna!  •  Turbo' : 'Vlna za tebou!';
   show('warning', warning);
   $('warning').classList.toggle('now', now);
