@@ -1,12 +1,12 @@
 {
   "name": "emberfall",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.js",
-    "test:browser": "npm run build && node test/browser.mjs"
+    "test:browser": "npm run build && node test/browser.mjs && node test/ride.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "5.3.1",

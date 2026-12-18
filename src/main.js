@@ -1,3 +1,4 @@
+import { moves, perfectWindow } from './freestyle.js';
 import { caldera, fresh, step } from './course.js';
 import { world } from './world.js';
 import { createSound } from './sound.js';
@@ -17,13 +18,39 @@ let p = fresh(),
   down = false,
   scene,
   jump = false,
-  best = 0;
+  best = 0,
+  styleBest = 0,
+  trick = null,
+  stable = true;
+const tricks = { KeyQ: 'left', KeyE: 'right', KeyX: 'back', KeyC: 'front' };
+const points = (n) => n.toLocaleString('sk-SK');
+const records = 'emberfall-02-' + caldera.id;
 try {
-  best = Number(localStorage.getItem('emberfall-' + caldera.id)) || 0;
+  best = Number(localStorage.getItem(records)) || 0;
+  styleBest = Number(localStorage.getItem(records + '-style')) || 0;
+  stable = localStorage.getItem('ef-stable') !== 'false';
 } catch {}
 const format = (t) =>
   Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '.' + (Math.floor(t * 10) % 10);
-const bestText = () => (best ? 'Osobný rekord   ' + format(best) : '');
+const bestText = () =>
+  best ? 'Najlepší čas  ' + format(best) + '   ·   Štýl  ' + points(styleBest) + ' b.' : '';
+function applyMode() {
+  p.stable = stable;
+  $('mode').setAttribute('aria-pressed', String(stable));
+  $('mode').querySelector('span').textContent = stable ? 'Stabilná' : 'Plná rotácia';
+}
+applyMode();
+$('mode').onclick = () => {
+  if (!p.trick || p.status === 'win' || p.status === 'lose') {
+    stable = !stable;
+    applyMode();
+    try {
+      localStorage.setItem('ef-stable', String(stable));
+    } catch {}
+    if (p.status === 'ride') toast(stable ? 'Stabilná kamera' : 'Plná rotácia', 1);
+  }
+  $('mode').blur();
+};
 for (let s of caldera.gates) {
   let i = document.createElement('i');
   i.style.left = (100 * s) / caldera.length + '%';
@@ -31,6 +58,7 @@ for (let s of caldera.gates) {
 }
 function release() {
   held.clear();
+  trick = null;
   jump = down = false;
   look.x = look.y = 0;
 }
@@ -49,9 +77,26 @@ function change(status) {
   if (record) {
     best = p.elapsed;
     try {
-      localStorage.setItem('emberfall-' + caldera.id, String(best));
+      localStorage.setItem(records, String(best));
     } catch {}
   }
+  const styleRecord = success && p.score > styleBest;
+  if (styleRecord) {
+    styleBest = p.score;
+    try {
+      localStorage.setItem(records + '-style', String(styleBest));
+    } catch {}
+  }
+  show(
+    'stats',
+    points(p.score) +
+      ' b.   ·   Triky ' +
+      p.landed +
+      '   ·   Presné dopady ' +
+      p.perfects +
+      '   ·   Tesné prejazdy ' +
+      p.closeCalls,
+  );
   show(
     'level',
     pause
@@ -74,13 +119,23 @@ function change(status) {
       p.penalty +
       ' s',
   );
-  show('record', record ? 'Nový osobný rekord!' : bestText());
+  show(
+    'record',
+    record && styleRecord
+      ? 'Nový rekord v čase aj štýle!'
+      : record
+        ? 'Nový časový rekord!'
+        : styleRecord
+          ? 'Nový rekord v štýle!'
+          : bestText(),
+  );
   $('start').querySelector('span').textContent = pause ? 'Pokračovať' : 'Skúsiť znova';
 }
 function start(reset = false) {
   if (!scene || $('guide').open) return;
   if (reset || p.status !== 'pause') {
     p = fresh();
+    applyMode();
     flash = 0;
     show('feedback', '');
     show('warning', '');
@@ -119,6 +174,7 @@ $('fullscreen').onclick = async () => {
 };
 function press(code) {
   if (code === 'Space' && !held.has(code)) jump = true;
+  if (tricks[code] && !held.has(code)) trick = tricks[code];
   held.add(code);
 }
 addEventListener('keydown', (e) => {
@@ -128,6 +184,7 @@ addEventListener('keydown', (e) => {
   if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp'].includes(code)) e.preventDefault();
   if (e.repeat) return;
   if (code === 'Escape' || code === 'KeyP') pause();
+  else if (code === 'KeyV') $('mode').click();
   else if (code === 'KeyF') $('fullscreen').click();
   else if (code === 'KeyM') $('sound').click();
   else if (code === 'KeyR' && p.status !== 'ready') start(true);
@@ -170,15 +227,62 @@ function toast(text, sec = 1.1, tint = '#94fffc') {
   $('feedback').style.color = tint;
 }
 function emit(name, o, value) {
-  sound.play(name, o ? (o.x - p.x) / 12 : 0);
+  const pan =
+    name === 'near'
+      ? Math.sign(o.x - p.x)
+      : o
+        ? (o.x - p.x) / 12
+        : name === 'spin' || name === 'edge'
+          ? value
+          : 0;
+  sound.play(name, pan);
+  if (name === 'trick' || name === 'perfect')
+    toast(
+      (name === 'perfect' ? 'Presný dopad' : p.combo.map((key) => moves[key].label).join(' + ')) +
+        '  +' +
+        points(value) +
+        ' b.',
+      1.22,
+    );
+  if (name === 'bail') toast('Nedokončený trik', 1.05, '#ff9878');
+  if (name === 'near') toast('Tesne!   +100 b.', 0.72);
   if (name === 'hit') toast((o.kind === 'river' ? 'Láva' : 'Náraz') + '  −' + value + ' s', 1.14, '#ff9b72');
   if (name === 'crystal' && flash < 0.32) toast('+13 ϟ', 0.42);
   if (name === 'chain') toast('6 v rade   +1 s');
-  if (name === 'ramp') toast('Odraz   +12 ϟ');
+  if (name === 'ramp') flash = 0;
   if (name === 'gate') toast('Brána 0' + p.section + '   +3 s', 1.5);
   if (name === 'win' || name === 'lose') change(name);
 }
 function hud(dt) {
+  show('points', points(p.score));
+  const streak = Math.min(p.styleStreak, 3);
+  show('mult', streak ? '×' + (1 + streak * 0.25).toLocaleString('sk-SK') : '');
+  $('flight').hidden = !p.hang || p.spoiled;
+  if (p.hang && !p.spoiled) {
+    const names = p.combo.map((key) => moves[key].label);
+    if (p.trick) names.push(moves[p.trick].label);
+    show('trickname', names.join(' + ') || (p.hang > 1 ? 'Rampa' : 'Skok'));
+    $('zone').style.width = (100 * perfectWindow) / p.hang + '%';
+    $('cursor').style.left = (100 * p.flight) / p.hang + '%';
+    const ready = p.airLeft <= perfectWindow;
+    const touch = matchMedia('(pointer:coarse)').matches;
+    const landKey = touch ? '↑' : 'SPACE';
+    show(
+      'cue',
+      p.brace === true
+        ? 'Pripravený'
+        : p.brace === false
+          ? 'Priskoro'
+          : ready
+            ? landKey + '   •   DOPAD!'
+            : p.airLeft > 0.5 && !p.trick && !p.combo.length
+              ? touch
+                ? '360°   /   SALTO'
+                : 'Q E   •   OTOČKA     /     X C   •   SALTO'
+              : landKey + '   •   DOPAD',
+    );
+    $('flight').classList.toggle('perfect', p.brace === true || (ready && p.brace === null));
+  }
   show('clock', format(p.remaining));
   $('clock').style.color = p.remaining < 12 ? '#ff6431' : '';
   show('stage', caldera.sections[p.section]);
@@ -188,11 +292,11 @@ function hud(dt) {
   $('charge').style.width = p.energy + '%';
   show('count', '◆ ' + p.cells);
   flash -= dt;
-  $('feedback').style.opacity = Math.min(1, Math.max(0, flash * 6));
+  $('feedback').style.opacity = p.hang && !p.spoiled ? 0 : Math.min(1, Math.max(0, flash * 6));
   let river = p.items.find((o) => o.kind === 'river' && !o.done && o.s >= p.s);
   let d = river?.s - p.s,
     secs = d / p.speed;
-  const safeLead = river ? Math.min(0.5, Math.max(0.15, 0.8 - river.r / p.speed)) : 0;
+  const safeLead = river ? Math.min(0.5, Math.max(0.15, 0.85 - river.r / p.speed)) : 0;
   const now = secs < safeLead && p.air < 0.2;
   let bomb = p.items.find((o) => o.kind === 'bomb' && !o.done && o.warned && o.s > p.s);
   let warning =
@@ -225,11 +329,14 @@ function tick(t) {
       brake: held.has('KeyS') || held.has('ArrowDown'),
       boost: held.has('ShiftLeft') || held.has('ShiftRight') || held.has('KeyW') || held.has('ArrowUp'),
       jump,
+      trick,
+      glance: held.has('KeyL'),
     };
     const n = Math.max(1, Math.ceil(dt * 120));
     for (let i = 0; i < n; i++) {
       step(p, k, dt / n, emit);
       jump = k.jump = false;
+      trick = k.trick = null;
     }
     if (!down) {
       look.x *= Math.exp(-dt * 5);

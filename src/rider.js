@@ -246,7 +246,10 @@ function makeGlove(watch) {
 export function createRider(camera) {
   const arms = [makeGlove(true), makeGlove(false)];
   camera.add(...arms);
-  return function update(time, { lean, speed, air, boost, hit, aspect, fov }) {
+  return function update(
+    time,
+    { lean, speed, air, boost, hit, brake, compress, glance, torque, arc, aspect, fov },
+  ) {
     const height = Math.tan((fov * Math.PI) / 360);
     const spread = Math.min(aspect, 2.1);
     const size = ((0.00084 * height) / 0.727) * Math.min(1, spread / 1.53);
@@ -255,17 +258,30 @@ export function createRider(camera) {
     arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       const wave = Math.sin(time * 2.7 + i * 2.3) * 0.008 + motion * Math.sin(time * 18 + i * 2.5) * 0.006;
-      const bank = lean * side;
+      const bank = (lean + 0.84 * torque) * side;
       const depth = 0.34 + 0.01 * bank;
-      const up = lift * 0.12 - bank * 0.09 + hit * 0.07 - boost * 0.045 + wave;
+      const up =
+        lift * 0.18 -
+        bank * 0.152 +
+        hit * 0.105 -
+        boost * 0.063 +
+        wave +
+        arc * 0.14 +
+        brake * 0.065 +
+        compress * 0.105 +
+        glance * 0.13;
       arm.scale.set(side * size, size, size);
       arm.position.set(
-        side * (0.797 + lift * 0.028 + hit * 0.025) * height * spread * depth,
+        side *
+          (0.797 - lift * 0.055 + hit * 0.025 - glance * 0.18 - 0.09 * Math.abs(torque)) *
+          height *
+          spread *
+          depth,
         (-0.933 + up) * height * depth,
         -depth,
       );
       arm.rotation.set(
-        0.2 + wave * 2 + up * 0.35 + side * 0.035,
+        0.2 + wave * 2 + up * 0.35 - 0.3 * arc - 0.18 * glance + side * 0.035,
         side * (0.17 + bank * 0.18),
         side * (0.54 + bank * 0.26 + lift * 0.16),
         'YXZ',

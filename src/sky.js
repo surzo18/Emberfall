@@ -224,7 +224,10 @@ export function createSky(scene) {
       varying vec3 vDir;
       void main(){
         vec3 dir=vDir/max(length(vDir.xz),.001);
-        vec2 p=vec2(atan(dir.x,-dir.z),-dir.y)*${scale}.+vec2(${W / 2}.,${horizon}.);
+        // Fold the rear panorama continuously onto its outer cloud banks.
+        float angle=atan(dir.x,-dir.z);
+        float back=smoothstep(1.33,3.141593,abs(angle));
+        vec2 p=vec2(mix(angle,1.58,back),-dir.y)*${scale}.+vec2(${W / 2}.,${horizon}.);
         vec2 d=(p-vec2(${X}.,${Y}.))*.01;
         float t=clock*2.7;
         p.x+=sin(d.y*3.-t*.36)*min(15.,max(-d.y-.2,0.)*4.);
@@ -234,6 +237,7 @@ export function createSky(scene) {
         float flame=smoothstep(.84,1.,c.r)*smoothstep(.2,.48,c.g)*(1.-smoothstep(.14,.27,c.b))*exp(-.51*dot(d,d));
         c+=heat*vec3(.39,.17,.025)*(pulse+.3*progress);
         c+=vec3(.2,.29,.04)*flame*(.5+.5*sin(p.y*.19+p.x*.15-t*1.6))*step(0.,d.y);
+        c=mix(c,vec3(.118,.081,.151),smoothstep(.42,.85,normalize(vDir).y));
         gl_FragColor=vec4(c,1.);
       }`,
     }),

@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Emberfall — Kaldera</title>
+<title>Emberfall 0.2 — Kaldera</title>
 <style>/*STYLES*/</style>
 </head>
 <body data-mode="loading">
@@ -16,8 +16,9 @@
 <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
 </defs></svg>
 <header>
- <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD</div>
+ <div id="brand"><svg><use href="#mount"/></svg> SOPEČNÝ ZJAZD <span class="version">0.2</span></div>
  <div id="tools">
+ <button id="mode" title="Kamera pri trikoch (V)" aria-label="Stabilná kamera" aria-pressed="true"><svg viewBox="0 0 24 24"><g stroke="currentColor" fill="none" stroke-width="2"><path d="M3 9V5h5m8 0h5v4M3 15v4h5m8 0h5v-4M2 12h20"/><circle cx="12" cy="12" r="3" fill="#12121c"/></g></svg><span>Stabilná</span></button>
  <button class="icon" id="sound" title="Zvuk (M)" aria-label="Vypnúť zvuk"><svg><use href="#speaker"/></svg></button>
  <button class="icon" id="fullscreen" title="Celá obrazovka (F)" aria-label="Celá obrazovka"><svg><use href="#expand"/></svg></button>
  <button class="icon" id="pause" title="Pauza (Esc)" aria-label="Pozastaviť"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
@@ -27,19 +28,24 @@
  <div class="eyebrow"><i></i><span id="level">TRAŤ 01 &nbsp; / &nbsp; KALDERA</span></div>
  <h1 id="title">EMBER<em>FALL</em></h1>
  <div id="desc">Zíď <strong>2,36 km</strong> za <strong>86 sekúnd</strong> a unikni<br>pred vlnou žeravého popola.</div>
- <div id="record"></div>
+ <div id="stats"></div><div id="record"></div>
  <div class="row"><button id="start" class="cta"><svg><use href="#arrows"/></svg><span>Spustiť zjazd</span></button>
  <button id="help" class="alt">Ako hrať</button><button id="retry" class="alt">Odznova</button></div>
 </main>
-<div id="keys"><div><kbd>A</kbd><kbd>D</kbd> Smer</div><div><kbd>Space</kbd> Skok</div><div><kbd>Shift</kbd> Turbo</div><div><kbd>S</kbd> Brzda</div></div>
+<div id="keys"><div><kbd>A</kbd><kbd>D</kbd> Smer</div><div><kbd>Space</kbd> Skok</div><div><kbd>Shift</kbd> Turbo</div><div><kbd>S</kbd> Brzda</div><div><kbd>Q</kbd><kbd>E</kbd> Otočka</div><div><kbd>X</kbd><kbd>C</kbd> Salto</div><div><kbd>L</kbd> Doska</div></div>
 <div id="hud">
  <div id="route"><div id="stage"></div><div id="distance"></div><div id="line"><div id="fill"></div></div></div>
  <div id="timer"><span id="clock"></span><small>ZOSTÁVA</small></div>
+ <div id="style"><small>ŠTÝL</small><span id="points">0</span><span id="mult"></span></div>
+ <div id="flight" hidden>
+  <div id="trickname"></div><div class="meter"><div id="zone"></div><i id="cursor"></i></div>
+  <div id="cue"></div>
+ </div>
  <div id="warning"></div><div id="feedback"></div>
  <div id="dash"><div class="speed"><b id="speed"></b><small>KM/H</small></div>
  <div class="fuel"><div class="fuelbar"><div id="charge"></div></div><div class="legend"><span>ϟ &nbsp;TURBO</span><span id="count"></span></div></div></div>
 </div>
-<div id="touch"><div><button data-key="ArrowLeft">‹</button><button data-key="ArrowRight">›</button></div><div><button data-key="ShiftLeft">ϟ</button><button data-key="Space">↑</button></div></div>
+<div id="touch"><div class="airbuttons"><button data-key="KeyE">360°</button><button data-key="KeyX">Salto</button></div><div><button data-key="ArrowLeft">‹</button><button data-key="ArrowRight">›</button></div><div><button data-key="ShiftLeft">ϟ</button><button data-key="Space">↑</button></div></div>
 <dialog id="guide">
  <button class="icon" id="close" aria-label="Zavrieť">×</button>
  <div class="eyebrow"><i></i>KALDERA &nbsp; / &nbsp; 01</div>
@@ -47,8 +53,11 @@
  <p>Doska sa rozbehne sama. Na štarte máš 86 sekúnd. Prejdi cieľovou bránou skôr, než čas vyprší.</p>
  <dl>
  <dt>A / D &nbsp; alebo &nbsp; ← / →</dt><dd>Zatoč. Myšou sa môžeš mierne rozhliadnuť pri držaní ľavého tlačidla.</dd>
- <dt>Medzerník</dt><dd>Preskoč lávu, keď sa zobrazí <strong>SKOČ!</strong> Oranžový kruh označuje dopad balvana. Na rampách vyskočíš automaticky.</dd>
+ <dt>Medzerník</dt><dd>Preskoč lávu, keď sa zobrazí <strong>SKOČ!</strong> Oranžový kruh označuje dopad balvana. Rampy ťa vymrštia automaticky.</dd>
  <dt>Shift / S</dt><dd>Podrž Shift pre turbo, S na brzdenie. Modré kryštály dobíjajú energiu. Dlhé brzdenie skráti doskok.</dd>
+ <dt>Q / E · X / C</dt><dd>Po odraze sprav otočku doľava alebo doprava (Q/E), salto vzad alebo vpred (X/C). Na rampe stihneš dva triky. Druhý stlač v druhej polovici prvého. Nedokončený trik ťa spomalí a zruší body za skok.</dd>
+ <dt>Dopad</dt><dd>Keď je ukazovateľ v tyrkysovej zóne, ťukni znova na medzerník. Presný dopad pridá energiu a body. Bez stlačenia pristaneš bežne.</dd>
+ <dt>L / V</dt><dd>Drž L na pohľad na dosku. V prepína stabilnú kameru a plné otáčanie pohľadu pri trikoch.</dd>
  <dt>Esc / R</dt><dd>Pauza alebo nový zjazd. Na dotykovej obrazovke použi šípky a blesk.</dd>
  </dl>
  <p>Za každú bránu získaš 3 s a za každých 6 kryštálov bez nárazu 1 s. Skaly a padajúce balvany ťa stoja 3 s, láva 4 s.</p>

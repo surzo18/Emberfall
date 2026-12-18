@@ -555,3 +555,240 @@ dialog .cta {
     font-size: 14px;
   }
 }
+.version {
+  font-size: 11px;
+  color: #ffad80;
+  letter-spacing: 1px;
+  border: 1px solid #ff93675c;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+#mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1px solid #ffffff47;
+  background: #100e1990;
+  border-radius: 6px;
+  backdrop-filter: blur(8px);
+  padding: 0 12px;
+  height: 44px;
+}
+#mode svg {
+  width: 20px;
+  height: 20px;
+}
+#mode[aria-pressed='true'] svg {
+  color: var(--ice);
+}
+#mode:hover {
+  background: #382d33;
+  border-color: white;
+}
+#stats {
+  font-weight: 800;
+  margin-top: 12px;
+  color: #ffceab;
+  line-height: 1.55;
+}
+#stats:empty {
+  display: none;
+}
+#style {
+  position: absolute;
+  right: var(--pad);
+  top: calc(5vh + 58px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#points,
+#mult,
+#trickname {
+  font:
+    italic 900 34px/1 Condensed,
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+}
+#mult {
+  color: var(--ice);
+  font-size: 22px;
+}
+#mult:empty {
+  display: none;
+}
+#dash {
+  width: min(52vw, 690px);
+  justify-content: space-between;
+}
+#flight {
+  position: absolute;
+  left: 50%;
+  bottom: 28%;
+  transform: translateX(-50%);
+  width: clamp(238px, 24vw, 355px);
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #08091194 22%, #08091194 78%, transparent);
+  padding: 12px 0;
+}
+#flight.perfect {
+  color: var(--ice);
+}
+#trickname {
+  font-size: clamp(22px, 2.1vw, 38px);
+}
+#cue {
+  font:
+    800 clamp(10px, 0.82vw, 15px) Barlow,
+    sans-serif;
+  letter-spacing: 1.4px;
+}
+.meter {
+  height: 6px;
+  position: relative;
+  background: #b78765b0;
+  margin: 13px 10% 12px;
+  box-shadow: 0 1px 5px #1e0e0c77;
+  transform: skewX(-11deg);
+}
+#zone {
+  position: absolute;
+  right: 0;
+  height: 100%;
+  background: #44ffec;
+  box-shadow: 0 0 10px #24dfff;
+}
+#cursor {
+  position: absolute;
+  bottom: -4px;
+  height: 15px;
+  width: 4px;
+  box-shadow: 0 0 4px #090a10;
+  background: white;
+}
+#touch .airbuttons {
+  position: absolute;
+  right: 3%;
+  bottom: 66px;
+}
+#touch .airbuttons button {
+  font-size: 15px;
+}
+@media (min-width: 741px) and (max-width: 1080px) {
+  #keys {
+    gap: 12px;
+    font-size: 12px;
+  }
+  #keys div:nth-child(4),
+  #keys div:last-child {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  #keys div:nth-child(n + 5),
+  .version,
+  #mode span,
+  [data-mode='ride'] #mode {
+    display: none;
+  }
+  #mode {
+    width: 35px;
+    height: 35px;
+    justify-content: center;
+    padding: 0;
+  }
+  #style {
+    top: calc(5vh + 42px);
+    gap: 4px;
+  }
+  #style small {
+    display: none;
+  }
+  #points {
+    font-size: 24px;
+  }
+  #mult {
+    font-size: 16px;
+  }
+  #dash {
+    width: 85vw;
+  }
+  #flight {
+    bottom: 32%;
+  }
+  #brand {
+    letter-spacing: 0.7px;
+    font-size: 9px;
+  }
+}
+@media (max-height: 550px) {
+  #flight {
+    bottom: 20%;
+  }
+  #style {
+    top: calc(5vh + 42px);
+  }
+  #dash {
+    width: 52vw;
+  }
+  #mode {
+    height: 35px;
+  }
+  #stats {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 480px) {
+  #brand {
+    gap: 4px;
+  }
+  #tools {
+    gap: 3px;
+  }
+  #menu {
+    max-width: 89vw;
+  }
+  #stats {
+    font-size: 14px;
+  }
+  #keys div:nth-child(n + 5) {
+    display: none;
+  }
+  #dash {
+    bottom: 19%;
+  }
+  .fuel {
+    width: 110px;
+  }
+  .speed b {
+    font-size: 40px;
+  }
+}
+@media (max-width: 375px) {
+  #fullscreen {
+    display: none;
+  }
+  .row {
+    gap: 7px;
+  }
+  .cta,
+  .alt {
+    padding: 0 12px;
+  }
+}
+@media (max-height: 550px) {
+  #menu {
+    top: 55%;
+  }
+  #stats,
+  #record {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  #desc {
+    line-height: 1.28;
+  }
+}

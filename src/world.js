@@ -3,7 +3,7 @@ import { center, elevation, floor, objects } from './course.js';
 import { paint, random, materials } from './surfaces.js';
 import { rescueCraft } from './rescue.js';
 import { createSky } from './sky.js';
-import { createRider } from './rider.js';
+import { createMotion } from './motion.js';
 
 export function world(canvas, level) {
   const renderer = new T.WebGLRenderer({
@@ -24,7 +24,7 @@ export function world(canvas, level) {
   rim.position.set(1, 1, 1);
   scene.add(rim);
   const sky = createSky(scene),
-    rider = createRider(camera);
+    motion = createMotion(scene, camera);
   const M = materials(),
     rand = random(6234),
     tmp = new T.Object3D();
@@ -477,34 +477,16 @@ export function world(canvas, level) {
   resize();
   window.addEventListener('resize', resize);
   function render(t, p, look) {
-    const { s, x, air, speed, lean, shake, boost, hit, progress } = p;
-    const intro = p.status === 'ready';
+    const { s, progress } = p;
     const base = level.length + 26;
     rescue(t, center(base), elevation(base) + 12, -base);
-    const X = center(s) + x,
-      Y = floor(s, x) + 1.85 + air;
-    const yaw = -Math.atan((center(s + 24) - center(s)) / 24);
-    const tilt = Math.atan((elevation(s + 22) - elevation(s)) / 22);
-    const motion = shake * 0.052;
-    const finalAsh = p.status === 'ready' ? 0 : Math.max(0, 1 - p.remaining / 18);
-    scene.fog.density = 0.0107 + finalAsh * 0.005;
-    camera.position.set(
-      X + motion * Math.sin(t * 84),
-      Y + Math.sin(t * 3) * 0.035 + motion * Math.sin(t * 68) + 0.019 * Math.sin(s * 0.82),
-      -s,
-    );
-    camera.rotation.set(
-      (intro ? -0.197 : tilt - 0.049) - air * 0.044 + look.y + motion * Math.sin(95 * t) * 0.28,
-      yaw + (intro ? 0.07 * Math.sin(t * 0.12) : -0.128 * lean) + look.x,
-      -0.094 * lean + motion * Math.cos(36 * t),
-      'YXZ',
-    );
-    camera.fov = (intro ? 68 : 72) + 8 * boost + Math.min(4, air) + Math.max(0, 1.2 - camera.aspect) * 12;
-    camera.updateProjectionMatrix();
+    motion(t, p, look);
+    const { x: X, y: Y } = camera.position;
+    scene.fog.density = 0.0107 + (p.status === 'ready' ? 0 : Math.max(0, 1 - p.remaining / 18)) * 0.005;
     sky(t, camera, progress);
-    rider(t, { lean, speed, air, boost, hit, aspect: camera.aspect, fov: camera.fov });
     M.lava.uniforms.clock.value = t;
-    for (const { start, group } of chunks) group.visible = start + len > s - 21 && start < s + 222;
+    for (const { start, group } of chunks)
+      group.visible = start + len > s - (p.trick && !p.stable ? 175 : 21) && start < s + 222;
     for (const { o, c, y, ring } of bindings) {
       const d = o.s - s;
       if (d < -24 || d > 230) continue;

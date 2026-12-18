@@ -1,3 +1,4 @@
+import { freshStyle, fly, land, launch, suspension } from './freestyle.js';
 // Distance along the descent in metres. X is measured from the local centre.
 export const caldera = {
   id: 'caldera',
@@ -123,6 +124,7 @@ export function objects(level) {
 }
 export function fresh(level = caldera) {
   return {
+    ...freshStyle(),
     level,
     items: objects(level),
     s: 0,
@@ -143,7 +145,7 @@ export function fresh(level = caldera) {
     section: 0,
     status: 'ready',
     shake: 0,
-    queue: 0,
+    pressingBoost: false,
     lock: false,
     chain: 0,
     bonus: 0,
@@ -156,44 +158,60 @@ export function step(p, k, dt, emit = () => {}) {
   p.remaining -= dt;
   p.hit = Math.max(0, p.hit - dt);
   p.shake = Math.max(0, p.shake - dt * 3);
-  if (k.jump) p.queue = 0.14;
-  if (p.queue > 0 && p.air === 0) {
-    p.vy = 9.6;
-    p.queue = 0;
-    emit('jump');
-  }
-  p.queue = Math.max(0, p.queue - dt);
+  suspension(p, dt, k.glance);
   if (!k.boost || p.energy >= 15) p.lock = false;
-  const active = k.boost && p.energy > 0 && !p.lock && !k.brake;
-  if (active && p.boost < 0.02) emit('boost');
+  const active = !!k.boost && p.energy > 0 && !p.lock && !k.brake;
+  if (active && !p.pressingBoost) emit('boost');
+  p.pressingBoost = active;
   p.boost = Math.max(0, Math.min(1, p.boost + dt * (active ? 6 : -4)));
   p.energy = Math.min(100, Math.max(0, p.energy + (active ? -29 : 1.55) * dt));
   if (p.energy <= 0) p.lock = true;
-  const target = k.brake ? 13 : 27 + 2.4 * Math.sin(p.s * 0.014) + p.boost * 18;
-  p.speed += (target - p.speed) * Math.min(1, dt * (k.brake ? 3.5 : active ? 2.45 : 1.3));
-  p.vx += (k.steer * (k.brake ? 10 : 14) - p.vx) * dt * (p.air > 0 ? 5 : 10);
-  p.lean += (k.steer - p.lean) * dt * 6.8;
+
+  // Speed follows the hill grade. Airborne riders keep their momentum.
+  const air = p.hang > 0;
+  const slope = (elevation(p.s - 2) - elevation(p.s + 2)) / 4;
+  const grip = air ? 0.26 : 1;
+  p.brake += ((k.brake && !air ? 1 : 0) - p.brake) * (1 - Math.exp(-dt * 10));
+  const steer = k.steer || 0;
+  const edgeSpeed = 10.4 + Math.min(4.9, p.speed * 0.164) - p.brake * 3.1;
+  const requested = steer * edgeSpeed;
+  const reversing = steer * p.vx < 0;
+  const gripRate = (reversing ? 8.2 : steer ? 7.3 : 9.6) + p.brake * 3;
+  p.vx += (requested - p.vx) * (1 - Math.exp(-grip * gripRate * dt));
+  p.lean += (steer * 0.48 + (0.52 * p.vx) / edgeSpeed - p.lean) * (1 - Math.exp(-8.1 * dt));
+  const drag = 0.0175 * p.speed * p.speed;
+  const carving = Math.abs(p.vx) * 0.092 + (reversing ? 2.45 : 0);
+  const drive = 6.9 + 26 * slope + 23 * p.boost;
+  const braking = p.brake * Math.max(0, p.speed - 10) * 3.9;
+  const a = air ? p.boost * 6 - 1.6 : drive - drag - carving - braking;
+  p.speed = Math.max(10, Math.min(49, p.speed + a * dt));
   const edge = p.level.width / 2 - 0.65;
   p.x = Math.min(edge, Math.max(-edge, p.x + p.vx * dt));
   if (Math.abs(p.x) >= edge && p.vx * p.x > 0) {
-    p.vx = 0;
-    p.speed = Math.max(12, p.speed - dt * 21);
+    if (Math.abs(p.vx) > 6 && !p.edge) {
+      p.edge = 1;
+      p.shake = Math.max(0.31, p.shake);
+      p.speed = Math.max(11, p.speed - 2.7);
+      emit('edge', null, Math.sign(p.x));
+    }
+    p.vx = -p.vx * 0.22;
+    p.speed = Math.max(10, p.speed - dt * 17);
   }
   p.s += p.speed * dt;
   p.progress = Math.min(1, p.s / p.level.length);
-  if (p.vy !== 0 || p.air > 0) {
-    p.air += p.vy * dt - 11.5 * dt * dt;
-    p.vy -= 23 * dt;
-    if (p.air <= 0) {
-      p.air = p.vy = 0;
-      p.shake = 0.32;
-      emit('land');
-    }
+  p.tilt += (Math.atan(slope) - p.tilt) * (1 - Math.exp(-dt * 5));
+  const takeoff = k.jump && !air;
+  if (takeoff) {
+    launch(p, false);
+    emit('jump');
   }
+  const touching = fly(p, k, dt, emit);
   function hit(o, loss) {
     o.impact = p.elapsed;
     if (p.hit > 0) return;
     p.hit = 1.02;
+    p.styleStreak = 0;
+    if (p.hang) p.spoiled = true;
     p.shake = 1;
     p.speed = 11;
     p.lean *= 0.45;
@@ -241,8 +259,8 @@ export function step(p, k, dt, emit = () => {}) {
           emit('chain', o);
         }
       }
-    } else if (o.kind === 'ramp' && d <= 3.5 && d >= 0 && dx < o.r && p.air < 0.25) {
-      p.vy = 13;
+    } else if (o.kind === 'ramp' && d <= 3.5 && d >= 0 && dx < o.r && !p.hang) {
+      launch(p, true);
       p.speed += 4;
       p.energy = Math.min(100, p.energy + 12);
       emit('ramp', o);
@@ -251,6 +269,11 @@ export function step(p, k, dt, emit = () => {}) {
       if (dx * dx + d * d < (o.r + 0.32) ** 2 && p.air < o.r * 1.13) {
         hit(o, 3);
         o.done = true;
+      } else if (d <= 0 && prev < o.s && dx >= o.r + 0.32 && dx < o.r + 1.23 && p.air < 0.5 && !p.hit) {
+        p.closeCalls++;
+        p.score += 100;
+        p.energy = Math.min(100, p.energy + 7);
+        emit('near', o);
       }
     } else if (o.kind === 'gate' && d <= 0 && prev < o.s) {
       p.remaining += 3;
@@ -262,6 +285,7 @@ export function step(p, k, dt, emit = () => {}) {
     }
     if (d < -6) o.done = true;
   }
+  if (touching) land(p, emit);
   if (p.remaining <= 0) {
     p.remaining = 0;
     p.status = 'lose';

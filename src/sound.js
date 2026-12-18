@@ -1,6 +1,6 @@
 // The audio clock runs independently of the physics step. All sources are local.
 export function createSound() {
-  let ctx, master, ride, effects, noise, rumble, wind, grit, wash;
+  let ctx, master, ride, effects, noise, rumble, wind, grit, wash, deck;
   let muted = false,
     running = false,
     nextBeat = 0,
@@ -73,6 +73,7 @@ export function createSound() {
       wind = layer('bandpass', 460, 0.75, -0.37);
       wash = layer('bandpass', 900, 0.62, 0.37);
       grit = layer('bandpass', 2100, 0.75, 0);
+      deck = layer('bandpass', 185, 1.65, 0);
     }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
   }
@@ -83,8 +84,13 @@ export function createSound() {
     if (ctx) master.gain.setTargetAtTime(muted ? 0 : 0.73, ctx.currentTime, 0.006);
   }
 
-  function envelope(out, at, duration, level, attack, pan) {
-    const amp = gain(panTo(out, pan), 0);
+  function envelope(out, at, duration, level, attack, pan, endPan = pan) {
+    const spatial = panTo(out, pan);
+    if (spatial.pan && endPan !== pan) {
+      spatial.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), at);
+      spatial.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, endPan)), at + duration);
+    }
+    const amp = gain(spatial, 0);
     amp.gain.setValueAtTime(0, at);
     amp.gain.linearRampToValueAtTime(level, at + attack);
     amp.gain.exponentialRampToValueAtTime(0.0001, at + duration);
@@ -101,11 +107,11 @@ export function createSound() {
     src.stop(at + duration);
   }
 
-  function rush(bus, at, pan, from, to, duration, level, attack = 0.009) {
+  function rush(bus, at, pan, from, to, duration, level, attack = 0.009, endPan = pan) {
     const { src, filter } = filteredNoise('bandpass', from, 0.85);
     filter.frequency.setValueAtTime(from, at);
     filter.frequency.exponentialRampToValueAtTime(to, at + duration);
-    filter.connect(envelope(bus, at, duration, level, attack, pan));
+    filter.connect(envelope(bus, at, duration, level, attack, pan, endPan));
     src.start(at, Math.random() * noise.duration);
     src.stop(at + duration);
   }
@@ -128,7 +134,18 @@ export function createSound() {
     }
   }
 
-  function update({ speed = 0, air = 0, boost = 0, lean = 0, progress = 0, active, remaining = 60 }) {
+  function update({
+    speed = 0,
+    air = 0,
+    boost = 0,
+    lean = 0,
+    vx = 0,
+    brake = 0,
+    compress = 0,
+    progress = 0,
+    active,
+    remaining = 60,
+  }) {
     if (!ctx) return;
     const t = ctx.currentTime;
     const live = !!active && !muted;
@@ -148,17 +165,30 @@ export function createSound() {
     if (t < nextMix) return;
     nextMix = t + 1 / 30;
     const v = clamp(speed / 48);
-    const edge = clamp(Math.abs(lean));
+    // Separate rail bite from sideways slip. The deeper deck resonance moves
+    // underfoot as weight transfers, while airborne wind opens up in stereo.
+    const side = Math.max(-1, Math.min(1, vx / 14));
+    const edge = clamp(0.65 * Math.abs(lean) + 0.35 * Math.abs(side));
+    const slide = clamp(Math.abs(lean - side) * 0.7 + brake);
+    const lift = clamp(air / 1.7);
+    const contact = 1 - clamp(air / 0.09);
+    const load = contact * clamp(compress);
+    const chatter = 0.89 + 0.11 * Math.sin(48 * t + 2.5 * Math.sin(21 * t));
     const gust = 0.84 + 0.1 * Math.sin(t * 2.8) + 0.06 * Math.sin(t * 7.3);
-    const smooth = (param, value) => param?.setTargetAtTime(value, t, 0.066);
-    smooth(rumble.level, 0.48 + pressure * 0.49);
-    smooth(wind.level, (0.08 + 0.28 * v) * gust);
-    smooth(wind.freq, 270 + v * 520 * gust);
-    smooth(wash.level, 0.13 * v + 0.14 * clamp(boost));
-    smooth(wash.freq, 620 + 800 * v + 800 * clamp(boost));
-    smooth(grit.level, air > 0.04 ? 0 : v * (0.06 + edge * 0.2));
-    smooth(grit.freq, 680 + v * 1550 + edge * 660);
-    smooth(grit.pan, Math.max(-1, Math.min(1, lean)) * 0.68);
+    const smooth = (param, value, tau = 0.066) => param?.setTargetAtTime(value, t, tau);
+    smooth(rumble.level, 0.48 + pressure * 0.49 + load * 0.31, 0.04);
+    smooth(wind.level, (0.08 + 0.28 * v + 0.14 * lift) * gust);
+    smooth(wind.freq, 270 + v * 520 * gust + lift * 310);
+    smooth(wind.pan, -0.37 - 0.32 * lift);
+    smooth(wash.level, 0.13 * v + 0.14 * clamp(boost) + 0.09 * lift);
+    smooth(wash.freq, 620 + 800 * v + 800 * clamp(boost) + 490 * lift);
+    smooth(wash.pan, 0.37 + 0.32 * lift);
+    smooth(grit.level, contact * (v * (0.065 + edge * 0.21) + slide * 0.15) * chatter, 0.025);
+    smooth(grit.freq, 680 + v * 1550 + edge * 660 + 1140 * slide);
+    smooth(grit.pan, side * 0.65);
+    smooth(deck.level, (contact * (0.13 * v + 0.31 * edge + 0.46 * slide) + load * 0.58) * chatter, 0.023);
+    smooth(deck.freq, 105 + v * 158 + edge * 72 + slide * 110 - load * 45, 0.04);
+    smooth(deck.pan, side * 0.31);
   }
 
   function play(name, pan = 0) {
@@ -179,6 +209,41 @@ export function createSound() {
       case 'land':
         burst(1400, 170, 0.31, 0.63);
         tone('triangle', 117, 42, 0.31, 0.24);
+        break;
+      case 'spin':
+        // Two passes, mirrored for left and right spins.
+        rush(effects, t, -0.65 * pan, 370, 2840, 0.32, 0.29, 0.135, 0.76 * pan);
+        rush(effects, t + 0.17, 0.76 * pan, 1980, 330, 0.31, 0.24, 0.072, -0.35 * pan);
+        break;
+      case 'flip':
+        burst(210, 1540, 0.43, 0.46, 0.18);
+        rush(effects, t + 0.21, 0, 2960, 190, 0.4, 0.31, 0.08);
+        tone('sine', 96, 330, 0.33, 0.087);
+        break;
+      case 'perfect':
+        // A rising D minor flourish above the existing landing transient.
+        tone('sine', 587, 587, 0.42, 0.12, 0.036);
+        tone('sine', 880, 880, 0.44, 0.1, 0.096);
+        tone('triangle', 1175, 1175, 0.48, 0.073, 0.156);
+        rush(effects, t + 0.09, -0.24, 1700, 8200, 0.4, 0.075, 0.068, 0.36);
+        break;
+      case 'trick':
+        tone('triangle', 440, 440, 0.19, 0.086, 0.03);
+        tone('sine', 659, 659, 0.31, 0.112, 0.102);
+        break;
+      case 'bail':
+        burst(2950, 240, 0.55, 0.55);
+        tone('triangle', 174, 56, 0.32, 0.13);
+        rush(effects, t + 0.12, -0.33, 1180, 365, 0.41, 0.32, 0.016, 0.41);
+        tone('sine', 86, 34, 0.32, 0.15, 0.12);
+        break;
+      case 'near':
+        rush(effects, t, pan * 0.4, 2300, 212, 0.38, 0.47, 0.049, pan);
+        tone('sine', 610, 245, 0.17, 0.053);
+        break;
+      case 'edge':
+        burst(3900, 970, 0.18, 0.34);
+        tone('triangle', 229, 96, 0.15, 0.12);
         break;
       case 'hit':
         burst(3100, 130, 0.62, 0.95);
