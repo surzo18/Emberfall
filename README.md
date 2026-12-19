@@ -1,20 +1,24 @@
-# Emberfall 0.9 · Živá hora
+# Emberfall 0.9.1 · Skoky a triky
 
-Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.8](releases/Emberfall-0.8.html), [verzia 0.7](releases/Emberfall-0.7.html), [verzia 0.6](releases/Emberfall-0.6.html), [verzia 0.5](releases/Emberfall-0.5.html), [verzia 0.4](releases/Emberfall-0.4.html), [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
+Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.9](releases/Emberfall-0.9.html), [verzia 0.8](releases/Emberfall-0.8.html), [verzia 0.7](releases/Emberfall-0.7.html), [verzia 0.6](releases/Emberfall-0.6.html), [verzia 0.5](releases/Emberfall-0.5.html), [verzia 0.4](releases/Emberfall-0.4.html), [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
+
+## Ako skočiť
+
+Skús **Tréning → Voľná jazda**. Najprv ťukni do **Enteru** a nechaj jazdca pristáť. Potom na zemi stlač iba **→** na otočku alebo **↓** na salto vzad. Tréning ťa prevedie týmito tromi krokmi bez prekážok. Počas triku sleduj svah. Názov a body sa zobrazia po dopade.
 
 ## Prvá jazda
 
-Doska sa rozbehne sama. Zíď 3,24 km, kým vyprší čas alebo ťa dobehne lávová vlna. Na začiatku máš 90 herných sekúnd. Vľavo hore vidíš svoj náskok v metroch. Vyhni sa skalám a oranžovým kruhom pod padajúcimi balvanmi. Počas zjazdu sa na trať valia balvany a z puklín vystrekujú gejzíry lávy. Na štyroch miestach sa prepadá polovica trate. Na hornom svahu obíď horiaci vrak vrtuľníka. Pri závale sleduj pukliny a počúvaj, z ktorej strany sa valí skala. Výstraha označuje polohu prekážky. Pred lávovou riekou počkaj na pokyn **Skoč!** a stlač Enter. Rovnaký pokyn platí pri rozpade posledného mosta. Bez odrazu z útesu jazdu nedokončíš.
+Doska sa rozbehne sama. Zíď 3,24 km, kým vyprší čas alebo ťa dobehne lávová vlna. Na začiatku máš 90 herných sekúnd. Vľavo hore vidíš svoj náskok v metroch. Vyhni sa skalám a oranžovým kruhom pod padajúcimi balvanmi. Počas zjazdu sa na trať valia balvany a z puklín vystrekujú gejzíry lávy. Na štyroch miestach sa prepadá polovica trate. Na hornom svahu obíď horiaci vrak vrtuľníka. Pri závale sleduj pukliny a počúvaj, z ktorej strany sa valí skala. Výstraha označuje polohu prekážky. Keď sa zobrazí **Preskoč lávu** alebo **Skoč z útesu**, stlač raz Enter alebo medzerník. Na dotykovej obrazovke ťukni na ↑. Hra si pokyn zapamätá a načasuje odraz podľa rýchlosti. Bez odrazu z útesu jazdu nedokončíš.
 
 | Ruka | Klávesy | Akcia |
 | --- | --- | --- |
 | Ľavá | A / D | Zatoč doľava / doprava |
 | Ľavá | W / S | Turbo / brzda |
-| Pravá | Enter | Skok, grab pri podržaní, presný dopad alebo postavenie po páde |
+| Pravá | Enter | Skok, grab pri podržaní alebo postavenie po páde |
 | Pravá | ← / → | Otočka o 360° doľava / doprava |
 | Pravá | ↓ / ↑ | Salto vzad / vpred |
 
-V **Ako hrať** môžeš zapnúť pôvodné ovládanie z verzie 0.2. Vtedy šípky riadia smer, turbo a brzdu. Skratky Q/E pre otočky, X/C pre saltá, Shift pre turbo a medzerník pre skok či dopad fungujú v oboch rozloženiach.
+V **Ako hrať** môžeš zapnúť pôvodné ovládanie z verzie 0.2. Vtedy šípky riadia smer, turbo a brzdu. Skratky Q/E pre otočky, X/C pre saltá, Shift pre turbo a medzerník pre skok fungujú v oboch rozloženiach.
 
 | Ďalšie klávesy | Akcia |
 | --- | --- |
@@ -43,7 +47,7 @@ Na výber máš štyri erupcie. Líšia sa stranou závalov, prepadmi a rozlože
 Na odomknutie zlatej dosky a rukavíc zvládni nasledujúce štyri úlohy v jednom zjazde až do cieľa. Na odmenu stačí aj prvá erupcia.
 
 1. **Wallride.** Za prvou dvojicou tyrkysových brán vyjdi na strmý bok horného svahu. Pri rýchlosti nad 58 km/h prejdi po stene aspoň 24 metrov. Získaš 450 bodov a 15 energie.
-2. **Grab.** Vo výskoku podrž Enter alebo medzerník, kým rukou nechytíš dosku. Môžeš pridať otočku alebo salto. Pusť kláves a v tyrkysovej zóne ho stlač znova, ak chceš aj presný dopad. Za grab získaš 250 bodov po úspešnom pristátí.
+2. **Grab.** Vo výskoku podrž Enter alebo medzerník, kým rukou nechytíš dosku. Môžeš pridať otočku alebo salto. Jazdec dosku pred dopadom pustí sám. Za grab získaš 250 bodov po úspešnom pristátí.
 3. **Grind.** Na prvom rázcestí zvoľ ľavý most. Pri rýchlosti nad 58 km/h pusť smer aj brzdu nad zlatou koľajnicou. Za 26 metrov získaš 300 bodov a 10 energie. Pred debnou zahni alebo skoč.
 4. **Čistá štôlňa.** Po zemetrasení na druhom rázcestí prejdi stredom medzi červenými čiarami. Za každou padajúcou mrežou zmeň stranu podľa tyrkysovej šípky. Za prejazd bez nárazu získaš 1 200 bodov a v cieli odpočet 5 sekúnd.
 
@@ -53,7 +57,7 @@ Poradie trikov je ľubovoľné. V tréningu si ich môžeš nacvičiť samostatn
 
 Pri vysokej rýchlosti má doska väčšiu zotrvačnosť. Po prudkej zmene smeru alebo tvrdom dopade na chvíľu stratí priľnavosť. Ak sa na okraji rozsvieti ukazovateľ rovnováhy, pusť smer, pribrzdi alebo zatoč späť. Ak budeš ďalej tlačiť dosku za okraj, spadneš.
 
-Adrenalín získavaš za tesné prejazdy, triky, presné dopady a prelety cez kruhy. Extra adrenalín získaš za trik nad lávou alebo tesný prelet ponad vežu či spodnou časťou skalného oblúka. Pri 100 % sa automaticky spustí **FLOW**. Obraz sa na okamih spomalí a hudba zrýchli. Na štyri herné sekundy získaš silnejší ťah a turbo na doske nemíňa energiu. Náraz, tvrdé pristátie po lete alebo nedokončený trik FLOW preruší.
+Adrenalín získavaš za tesné prejazdy, triky a prelety cez kruhy. Extra adrenalín získaš za trik nad lávou alebo tesný prelet ponad vežu či spodnou časťou skalného oblúka. Pri 100 % sa automaticky spustí **FLOW**. Obraz sa na okamih spomalí a hudba zrýchli. Na štyri herné sekundy získaš silnejší ťah a turbo na doske nemíňa energiu. Náraz alebo tvrdé pristátie po lete preruší FLOW.
 
 ## Z vrcholu na pobrežie
 
@@ -82,21 +86,21 @@ Most sa za tebou rozpadá. Kryštály ťa prevedú pomedzi debny. Pred koncom je
 
 Vyhni sa skalným vežiam a preleť cez otvor v skalnom oblúku. Prvý náraz do skaly poškodí krídlo a stojí tri sekundy. Druhý náraz počas toho istého letu ukončí pokus. Pri poslednom, oranžovom kruhu sa drž v strede a uvoľni výškové ovládanie. Čisté pristátie pridá 350 bodov a 15 bodov energie. Tvrdé pristátie stojí 2 sekundy. Ak minieš okraj trate alebo si pri pristátí príliš nízko, spadneš.
 
-Pri tretej priepasti sa most rozpadne pred tebou. Stlač Enter alebo medzerník pri výzve **SKOČ!**. Hra si odraz zapamätá až po hranu útesu. Veľké letiace úlomky po bokoch, padajúce stromy a lávové bomby vysoko na oblohe sú kulisy. V lete sa vyhni skalným vežiam a preleť oblúkom. Po pristátí sa vlna zrýchli. Nechaj si turbo na posledných 280 metrov.
+Pri tretej priepasti sa most rozpadne pred tebou. Stlač Enter alebo medzerník pri výzve **Skoč z útesu**. Hra si odraz zapamätá až po hranu útesu. Veľké letiace úlomky po bokoch, padajúce stromy a lávové bomby vysoko na oblohe sú kulisy. V lete sa vyhni skalným vežiam a preleť oblúkom. Po pristátí sa vlna zrýchli. Nechaj si turbo na posledných 280 metrov.
 
 ## Prvý trik
 
 Na voľnom úseku stlač šípku nadol. Jazdec vyskočí a spraví salto vzad. Celé salto prebehne z očí jazdca. Uvidíš oblohu, potom lávovú vlnu hore nohami a nakoniec miesto dopadu. Rukavice a doska zostávajú v zábere. Počas rotácie sa spoločne spomalia jazdec, vlna aj časomiera. Stabilný režim zachová bežné tempo a pohľad dopredu a vypne blesky.
 
-Keď biela značka vojde do tyrkysovej zóny, stlač Enter. Za prvé salto s presným dopadom dostaneš 600 bodov. Presný dopad pridá aj energiu a rýchlosť. Na prejazd trate stačí bežné pristátie bez stlačenia.
+Dopad na doske je automatický. Stlačenie Enteru tesne pred pristátím už nemá vplyv na body ani rýchlosť. Vo wingsuite stále riadiš smer aj výšku až po pristátie.
 
-Rampy ťa vymrštia automaticky. Po odraze skús otočku a počas nej pridaj salto. Otočka má hodnotu 300 bodov, salto 450 a druhý trik v skoku sa počíta dvakrát. Za presný dopad získaš ďalších 150 bodov. Úspešná séria zvýši násobič až na 1,75×. Nedokončený trik ťa spomalí, preruší sériu a zruší body za daný skok. Za tesné minutie skaly získaš 100 bodov a 7 bodov energie.
+Rampy ťa vymrštia automaticky. Po odraze skús otočku a počas nej pridaj salto. Otočka má hodnotu 300 bodov, salto 450 a druhý trik v skoku sa počíta dvakrát. Úspešná séria zvýši násobič až na 1,75×. Ak na ďalšiu rotáciu nezostáva čas, jazdec ju vynechá a dokončí pristátie. Náraz počas triku zruší body za daný skok. Za tesné minutie skaly získaš 100 bodov a 7 bodov energie.
 
 ## Výzvy
 
 Výsledný čas je čas jazdy s pripočítanými trestnými sekundami a odpočítanou odmenou za presnosť. Za každú priepasť prekonanú mostom alebo letom môžeš získať odpočet dvoch sekúnd. V štôlni platí samostatný päťsekundový bonus. Pri lete traf všetkých päť kruhov bez nárazu a čisto pristaň. Na moste pozbieraj aspoň desať z dvanástich kryštálov bez nárazu. Odmena za presnosť upravuje výsledok až v cieli. Brány a série kryštálov ti predlžujú čas na prežitie počas jazdy.
 
-Aktivuj FLOW dvakrát počas jednej jazdy, prejdi cez oba mosty alebo dosiahni čas pod 1 minútu a 20 sekúnd. Každú z týchto troch výziev môžeš splniť v inej úspešnej jazde. Štvrtá výzva **Zlatá žila** vyžaduje všetky štyri úlohy naraz. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.9 ukladá rekordy, výzvy a výbavu oddelene od predošlých verzií.
+Aktivuj FLOW dvakrát počas jednej jazdy, prejdi cez oba mosty alebo dosiahni čas pod 1 minútu a 20 sekúnd. Každú z týchto troch výziev môžeš splniť v inej úspešnej jazde. Štvrtá výzva **Zlatá žila** vyžaduje všetky štyri úlohy naraz. Po prejazde cieľom sa splnené výzvy, najlepší čas a skóre štýlu uložia lokálne, ak to prehliadač povolí. Verzia 0.9.1 používa rovnaké úložisko rekordov, výziev a výbavy ako 0.9.
 
 ## Duch a výbava
 

@@ -16,7 +16,7 @@ function tick(p, n, k = {}, emit) {
     k.trick = null;
   }
 }
-test('a held grab combines with a clean landing, while a brief tap cannot earn it', () => {
+test('a held grab scores on automatic landing, while a brief tap cannot earn it', () => {
   for (const grip of [false, true]) {
     const p = ride({}, 0);
     tick(p, 82, { jump: true, grip });
@@ -24,22 +24,22 @@ test('a held grab combines with a clean landing, while a brief tap cannot earn i
     assert.equal(p.score, 0);
     tick(p, 35, { jump: true });
     assert.equal(p.grabs, Number(grip));
-    assert.equal(p.score, grip ? 400 : 150);
+    assert.equal(p.score, grip ? 250 : 0);
     assert.equal(p.grab, 0);
   }
 });
-test('a grab on a vent clears the early landing cue but a botched trick loses the grab', () => {
+test('a late flip on the vent cannot erase an earned grab', () => {
   const p = ride({}, 0);
   launch(p, true);
   tick(p, 22);
   tick(p, 67, { jump: true, grip: true });
   assert.equal(p.grabbed, true);
-  assert.equal(p.brace, null);
+  assert.equal(p.pot, 250);
   tick(p, 51);
   tick(p, 80, { trick: 'back' });
-  assert.equal(p.grabs, 0);
-  assert.equal(p.misses, 1);
-  assert.equal(p.score, 0);
+  assert.equal(p.grabs, 1);
+  assert.equal(p.landed, 1);
+  assert.equal(p.score, 250);
 });
 test('a rail releases on steering and the same continuous contact only scores once', () => {
   const p = ride({ s: 171, x: -6.39, speed: 32 }, 2);

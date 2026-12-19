@@ -1,0 +1,3 @@
+- [x] 1. Separate takeoff, body rotation and automatic landing
+- [x] 2. Clarify keyboard and touch cues
+- [x] 3. Verify movement, HUD, scoring and offline build

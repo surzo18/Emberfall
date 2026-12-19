@@ -28,7 +28,7 @@ export const cuts = [
 ];
 export const vent = -194;
 export const workouts = [
-  ['Voľná jazda', summit, 0, '640 m bez prekážok, vlny a časomiery'],
+  ['Voľná jazda', summit, 0, 'Skok, otočka a salto bez prekážok'],
   ['Horný svah', summit, 0, 'Oblúky, skratky a tlaková vlna'],
   ['Prvý let', 0, 480, 'Rozjazd a voľba medzi mostom a letom'],
   ['Voľný svah', 480, 800, 'Bránky, zával a láva'],

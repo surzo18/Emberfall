@@ -382,30 +382,17 @@ export function createSound() {
         break;
       case 'spin':
         // Two passes, mirrored for left and right spins.
-        rush(effects, t, -0.65 * pan, 370, 2840, 0.32, 0.29, 0.135, 0.76 * pan);
-        rush(effects, t + 0.17, 0.76 * pan, 1980, 330, 0.31, 0.24, 0.072, -0.35 * pan);
+        rush(effects, t, -0.65 * pan, 370, 2840, 0.60, 0.26, 0.23, 0.76 * pan);
+        rush(effects, t + 0.49, 0.76 * pan, 1980, 330, 0.56, 0.24, 0.072, -0.35 * pan);
         break;
       case 'flip':
-        burst(210, 1540, 0.43, 0.46, 0.18);
-        rush(effects, t + 0.21, 0, 2960, 190, 0.4, 0.31, 0.08);
+        burst(210, 1540, 0.73, 0.42, 0.32);
+        rush(effects, t + 0.56, 0, 2960, 190, 0.62, 0.31, 0.08);
         tone('sine', 96, 330, 0.33, 0.087);
-        break;
-      case 'perfect':
-        // A rising D minor flourish above the existing landing transient.
-        tone('sine', 587, 587, 0.42, 0.12, 0.036);
-        tone('sine', 880, 880, 0.44, 0.1, 0.096);
-        tone('triangle', 1175, 1175, 0.48, 0.073, 0.156);
-        rush(effects, t + 0.09, -0.24, 1700, 8200, 0.4, 0.075, 0.068, 0.36);
         break;
       case 'trick':
         tone('triangle', 440, 440, 0.19, 0.086, 0.03);
         tone('sine', 659, 659, 0.31, 0.112, 0.102);
-        break;
-      case 'bail':
-        burst(2950, 240, 0.55, 0.55);
-        tone('triangle', 174, 56, 0.32, 0.13);
-        rush(effects, t + 0.12, -0.33, 1180, 365, 0.41, 0.32, 0.016, 0.41);
-        tone('sine', 86, 34, 0.32, 0.15, 0.12);
         break;
       case 'near':
         rush(effects, t, pan * 0.4, 2300, 212, 0.38, 0.47, 0.049, pan);

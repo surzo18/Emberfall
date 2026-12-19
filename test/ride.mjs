@@ -58,29 +58,30 @@ try {
   await act(420, 'v4rear');
   await p.keyboard.up('b');
   await press('ArrowRight');
-  await act(210, 'v4spin1');
+  assert.equal(await p.locator('#flight,.meter,#cursor').count(), 0);
+  await act(380, 'spinStart');
   assert.ok(await rotating());
   await press('v');
   assert.equal(await p.getAttribute('#mode', 'data-camera'), 'eyes');
-  await act(230, 'v4spin2');
-  await act(220, 'v4spin3');
-  await act(440, 'v4land');
-  await press('Enter');
-  await act(350, 'v4perfect');
+  await act(290, 'spinMid');
+  assert.equal(await p.locator('#jumpCue').isVisible(), false);
+  assert.equal(await p.locator('#radio').textContent(), '');
+  await act(300, 'spinEnd');
+  await act(640, 'spinLanded');
   assert.equal(await rotating(), false);
-  assert.equal(await score(), 450);
-  assert.match(await p.locator('#feedback').textContent(), /Presný dopad/);
+  assert.equal(await score(), 300);
+  assert.match(await p.locator('#feedback').textContent(), /360° vpravo/);
   await press('ArrowDown');
-  await act(320, 'v4flip1');
+  await act(450, 'flipStart');
   assert.ok(await rotating());
-  await act(210, 'v4flip2');
-  await act(200, 'v4flip3');
+  await act(270, 'flipMid');
+  await act(280, 'flipEnd');
   await act(850, 'v4after');
-  assert.equal(await score(), 1013);
+  assert.equal(await score(), 863);
   assert.equal(await rotating(), false);
   await press('r');
   await press('ArrowLeft');
-  await act(430, 'v4eyes');
+  await act(670, 'spinLeft');
   assert.ok(await rotating());
   await act(1100);
   await press('v');
@@ -92,9 +93,9 @@ try {
   await press('v');
   await press('r');
   await press('ArrowUp');
-  await act(310, 'v4front1');
-  await act(210, 'v4front2');
-  await act(250, 'v4front3');
+  await act(460, 'frontStart');
+  await act(260, 'frontMid');
+  await act(280, 'frontEnd');
   await act(950);
   assert.equal(await score(), 450);
   await press('r');
@@ -104,7 +105,7 @@ try {
   await press('q');
   await act(630);
   assert.equal(await score(), 0);
-  assert.match(await p.locator('#feedback').textContent(), /Nedokončený/);
+  assert.doesNotMatch(await p.locator('#feedback').textContent(), /Nedokončený|Priskoro|DOPAD/i);
   await press('r');
   await p.keyboard.down('s');
   await act(2500, 'v4heat');
@@ -126,7 +127,7 @@ try {
   assert.equal(await rotating(), true);
   assert.deepEqual(errors, []);
   console.log(
-    'Passed: rider, camera, perfect 360, flip, failed late spin, wave loss, classic controls and restart',
+    'Passed: rider, camera, one-press 360, automatic landing, flip, safe late input, wave loss, classic controls and restart',
   );
 } finally {
   await b.close();

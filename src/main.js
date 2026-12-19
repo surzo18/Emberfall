@@ -1,12 +1,12 @@
 import { shaft } from './lines.js';
 import { inShaft } from './routes.js';
 import { workouts, practiceAt, summit } from './highland.js';
-import { localCue, nearbyThreat } from './guidance.js';
+import { localCue, nearbyThreat, jumpAction } from './guidance.js';
 import { goldRun, capture, replay, rank, gearLevel, validRecord } from './record.js';
 import { duration, resultTime } from './flow.js';
-import { approach, arch, collapseAt, lastLanding } from './routes.js';
+import { approach, arch, lastLanding } from './routes.js';
 import { action, controls } from './controls.js';
-import { moves, perfectWindow, timeScale } from './freestyle.js';
+import { moves, timeScale } from './freestyle.js';
 import { caldera, startRun, step, sectionAt, boundaries } from './course.js';
 import { world } from './world.js';
 import { createSound } from './sound.js';
@@ -380,6 +380,7 @@ function start(reset = false, workout = p.workout) {
     flash = 0;
     show('feedback', '');
     show('warning', '');
+    $('jumpCue').hidden = true;
     release();
   }
   sound.start();
@@ -522,10 +523,10 @@ function emit(name, o, value) {
   if (name === 'line') toast('Skratka ' + p.lines + ' / 3  ·  −1 s', 1.22, '#fff093');
   if (name === 'drift') toast('Drift   +175 b.', 0.85);
   if (name === 'recover') toast('Späť na doske   +12 ϟ', 0.88);
-  if (name === 'vent') flash = 0;
+  if (name === 'vent' || name === 'jump') flash = 0;
   if (name === 'flag') toast('Vlajka ' + p.flags + ' / 3   +350 b.', 0.93, '#fff2a1');
   if (name === 'precision') toast('Presnosť   •   −2 s z výsledku', 1.3, '#fff2a1');
-  if (name === 'flow') toast('FLOW   •   4 s', 0.93, '#fff2a1');
+  if (name === 'flow' && p.touchdown !== p.elapsed) toast('FLOW   •   4 s', 0.93, '#fff2a1');
   if (name === 'skim') toast(value ? 'Nízky let   +250 b.' : 'Tesne nad lávou', 0.85, '#ffe491');
   if (name === 'collapse') {
     flash = 0;
@@ -544,20 +545,19 @@ function emit(name, o, value) {
   if (name === 'flare') toast('Čisté pristátie   +350 b.', 1.08);
   if (p.s >= lastLanding && (name === 'flare' || name === 'rough')) sound.play('eruption');
   if (name === 'rough') toast('Tvrdé pristátie   −2 s', 1.05, '#ff9878');
-  if (name === 'trick' || name === 'perfect')
-    toast(
-      (name === 'perfect'
-        ? 'Presný dopad'
-        : p.combo
-            .map((key) => moves[key].label)
-            .concat(p.grabbed ? ['Grab'] : [])
-            .join(' + ')) +
-        '  +' +
-        points(value) +
-        ' b.',
-      1.22,
-    );
-  if (name === 'bail') toast('Nedokončený trik', 1.05, '#ff9878');
+  if (name === 'trick') {
+    const label = p.combo
+      .map((key) => moves[key].label)
+      .concat(p.grabbed ? ['Grab'] : [])
+      .join(' + ');
+    toast(label + '   +' + points(value) + ' b.', 1.18);
+  }
+  if (p.free && name === 'land') {
+    p.practisedJump = true;
+    if (p.combo.some((key) => moves[key].yaw)) p.practisedSpin = true;
+    if (p.combo.some((key) => moves[key].pitch)) p.practisedFlip = true;
+    if (!p.combo.length && !p.grabbed) toast('Skok zvládnutý', 0.95);
+  }
   if (name === 'near') toast('Tesne!   +100 b.', 0.72);
   if (name === 'hit')
     toast(
@@ -595,13 +595,12 @@ const transmissions = [
   [-548, -477, 'Tyrkysové brány na bokoch skrátia výsledný čas.'],
   [-476, -390, 'Na strmých bokoch udržíš wallride.'],
   [-318, -219, 'Na drift podrž brzdu a smer. Potom brzdu pusť.'],
-  [-218, -136, 'Podrž skok vo vzduchu a chyť dosku.'],
   [60, 155, 'Po odraze leť šípkami. Hore stúpaš, dole klesáš.'],
   [475, 556, 'Prejdi bočnými bránkami a nabi FLOW.'],
   [747, 832, 'Pozor, baňa sa rúca!'],
   [947, 1037, 'Štôlňa je otvorená! Čistý prejazd ti ušetrí 5 s.'],
   [1360, 1450, 'Les je v plameňoch. Drž smer!'],
-  [1815, 1918, 'Útes sa láme. Na výzvu skoč!'],
+  [1815, 1863, 'Útes sa láme!'],
   [2490, 2600, 'Vidíme ťa. Pristávacia plošina je voľná.'],
 ];
 function hud(dt) {
@@ -660,45 +659,21 @@ function hud(dt) {
         ? '×' + (1 + streak * 0.25).toLocaleString('sk-SK')
         : '',
   );
-  $('hud').classList.toggle('grabbing', p.grab > 0.08 || p.grabbed);
-  $('flight').hidden = !p.hang || p.spoiled || p.gliding || (p.committed && p.s < 1920);
-  if (p.hang && !p.spoiled) {
-    const names = p.combo.map((key) => moves[key].label);
-    if (p.trick) names.push(moves[p.trick].label);
-    if (p.next) names.push(moves[p.next].label);
-    if (p.grabbed) names.push('Grab +250');
-    show('trickname', names.join(' + ') || (p.hang > 1 ? 'Rampa' : 'Skok'));
-    $('zone').style.width = (100 * perfectWindow) / p.hang + '%';
-    $('cursor').style.left = (100 * p.flight) / p.hang + '%';
-    const ready = p.airLeft <= perfectWindow;
-    const landKey = touch ? '↑' : 'ENTER / SPACE';
-    show(
-      'cue',
-      p.brace === true
-        ? 'Pripravený'
-        : p.grabHold > 0 && !p.grabbed
-          ? 'DRŽ   •   GRAB'
-          : p.grabbed && p.grabHold > 0 && !ready
-            ? 'PUSŤ A PRIPRAV SA NA DOPAD'
-            : p.brace === false
-              ? 'Priskoro'
-              : ready
-                ? landKey + '   •   DOPAD!'
-                : p.hang > 1 &&
-                    p.trick &&
-                    !p.next &&
-                    !p.combo.length &&
-                    p.airLeft + p.spinTime - moves[p.trick].duration >= 0.59
-                  ? 'PRIDAJ DRUHÝ TRIK'
-                  : p.airLeft > 0.5 && !p.trick && !p.combo.length
-                    ? touch
-                      ? '360°   /   SALTO'
-                      : classic
-                        ? 'Q E  •  OTOČKA    /    X C  •  SALTO'
-                        : '← →  OTOČKA    /    ↓ ↑  SALTO'
-                    : landKey + '   •   DOPAD',
-    );
-    $('flight').classList.toggle('perfect', p.brace === true || (ready && p.brace === null));
+  if (p.free) {
+    const lesson = !p.practisedJump
+      ? touch
+        ? '↑  ·  Skoč'
+        : 'Enter  ·  Skoč, pristaneš automaticky'
+      : !p.practisedSpin
+        ? touch
+          ? '360°  ·  Otočka'
+          : (classic ? 'Q alebo E' : '← alebo →') + '  ·  Otočka'
+        : !p.practisedFlip
+          ? touch
+            ? 'Salto'
+            : (classic ? 'X alebo C' : '↓ alebo ↑') + '  ·  Salto'
+          : '';
+    show('radio', !p.hang && flash <= 0 && !p.spill ? lesson : '');
   }
   show('clock', format(Math.max(0, p.remaining)));
   $('clock').style.color = p.remaining < 12 ? '#ff6431' : '';
@@ -738,11 +713,13 @@ function hud(dt) {
   show('throttle', p.gliding ? '↓' : 'ϟ');
   flash -= dt;
   $('feedback').style.opacity = p.hang && !p.spoiled ? 0 : Math.min(1, Math.max(0, flash * 6));
-  let river = Math.abs(p.x) > 9.5 ? null : p.items.find((o) => o.kind === 'river' && !o.done && o.s >= p.s);
-  let d = river?.s - p.s,
-    secs = d / p.speed;
-  const safeLead = river ? Math.min(0.5, Math.max(0.15, 0.85 - river.r / p.speed)) : 0;
-  const now = secs < safeLead && !p.hang;
+  const action = jumpAction(p);
+  if (action && action !== p.action) sound.play('warn');
+  p.action = action;
+  $('jumpCue').hidden = !action;
+  show('jumpKey', touch ? '↑' : 'Enter');
+  show('jumpText', action);
+  $('takeoff').classList.toggle('ready', !!action);
   let bomb = p.items.find((o) => o.kind === 'bomb' && !o.done && o.warned && o.s > p.s);
   const rupture = p.items.find((o) => o.kind === 'break' && o.warned && !o.done && o.s - p.s > -o.r);
   const avoid =
@@ -755,50 +732,33 @@ function hud(dt) {
       : touch
         ? 'Drž sa vpravo  →'
         : 'D  •  Drž sa vpravo'
-    : secs < 1.53
-      ? now
-        ? 'Skoč!'
-        : p.air > 0
-          ? ''
-          : secs < 0.92 && p.speed < 16
-            ? 'Pusť brzdu!'
-            : 'Láva   ' + Math.ceil(d) + ' m'
-      : bomb
-        ? 'Padajúci balvan'
-        : '';
+    : bomb
+      ? 'Padajúci balvan'
+      : '';
   if (!warning && p.s > lastLanding + 67 && lead < 36 && !p.hang && p.energy >= 5 && !p.pressingBoost)
     warning = touch ? 'Vlna!   •   ϟ' : 'Vlna!   •   W  turbo';
   if (p.rear && !p.hang) warning = lead > 165 ? 'Vlna ďaleko za tebou' : 'Pohľad dozadu';
   else if (!warning && lead < 23 && !p.hang) warning = p.energy > 3 ? 'Vlna!  •  Turbo' : 'Vlna za tebou!';
-  if (Math.abs(p.x) <= 9.5 && p.threat && !avoid && !now && !(secs < 1 && !p.hang) && !p.rear)
-    warning = nearbyThreat(p) || warning;
+  if (Math.abs(p.x) <= 9.5 && p.threat && !avoid && !p.rear) warning = nearbyThreat(p) || warning;
   if (p.balance > 0.28 && !p.gliding) warning = p.x > 0 ? '←   Od okraja!' : 'Od okraja!   →';
   const fork = approach(p.s);
   $('fork').hidden = !fork || fork.final || p.rear || !!p.trick;
   $('middleRoute').hidden = fork?.id !== 1;
   const centre = fork && inShaft(fork, p.x);
   $('middleRoute').classList.toggle('chosen', !!centre);
-  if (fork && !p.rear) {
-    if (fork.final)
-      warning =
-        p.s < collapseAt
-          ? 'Priprav sa na skok'
-          : p.committed
-            ? 'Odraz   •   Leť šípkami'
-            : (touch ? '↑' : 'ENTER') + '   •   SKOČ!';
-    else
-      for (const side of [-1, 1]) {
-        const id = side < 0 ? 'leftRoute' : 'rightRoute';
-        const mine = fork.side === side;
-        show(
-          id,
-          (side < 0 ? (touch ? '‹  ' : 'A   ') : '') +
-            (mine ? 'BAŇA' : 'WINGSUIT') +
-            (side > 0 ? (touch ? '  ›' : '   D') : ''),
-        );
-        $(id).classList.toggle('mine', mine);
-        $(id).classList.toggle('chosen', !centre && mine === p.x * fork.side > 0);
-      }
+  if (fork && !fork.final && !p.rear) {
+    for (const side of [-1, 1]) {
+      const id = side < 0 ? 'leftRoute' : 'rightRoute';
+      const mine = fork.side === side;
+      show(
+        id,
+        (side < 0 ? (touch ? '‹  ' : 'A   ') : '') +
+          (mine ? 'BAŇA' : 'WINGSUIT') +
+          (side > 0 ? (touch ? '  ›' : '   D') : ''),
+      );
+      $(id).classList.toggle('mine', mine);
+      $(id).classList.toggle('chosen', !centre && mine === p.x * fork.side > 0);
+    }
   }
   if (p.gliding) {
     const target = p.paths[p.rift.id].rings.find((o) => o.s > p.s);
@@ -819,7 +779,6 @@ function hud(dt) {
       if (Math.abs(diff) > 4) warning = diff > 0 ? '↑   Stúpaj' : '↓   Klesaj';
     }
   }
-  $('warning').classList.toggle('collapse', !!fork?.final);
   const cueText = localCue(p, touch);
   if (cueText && (!avoid || p.spill || cueText.startsWith('Zával'))) warning = cueText;
   if (!p.free && !p.rear && !p.spill && p.s >= -501 && p.s < -419)
@@ -829,8 +788,17 @@ function hud(dt) {
     warning = gate && gate.s - p.s < 68 ? (gate.side === 1 ? '←   Doľava' : 'Doprava   →') : '';
   }
   if (p.spill) flash = 0;
+  // During a rotation keep the landing zone clear of transient prompts.
+  if (action || p.jumpTarget || p.trick || (fork?.final && p.committed)) warning = '';
+  if (
+    action ||
+    p.jumpTarget ||
+    p.hang ||
+    (p.committed && p.s < 1920) ||
+    (flash > 0 && p.elapsed - p.touchdown < 1.15)
+  )
+    show('radio', '');
   show('warning', warning);
-  $('warning').classList.toggle('now', now || !!(fork?.final && p.s >= collapseAt && !p.committed));
 }
 function tick(t) {
   if ((p.status === 'ready' || p.status === 'win' || p.status === 'lose') && t - stamp < 30) {

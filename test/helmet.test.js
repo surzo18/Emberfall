@@ -64,7 +64,8 @@ test('late tricks and chained ramp tricks keep a continuous position and orienta
       if (previous) assert.ok(previous.angleTo(camera.quaternion) < 0.24);
       previous = camera.quaternion.clone();
     }
-    assert.equal(p.misses, late ? 1 : 0);
+    assert.equal(p.trick, null);
+    assert.equal(p.penalty, 0);
     assert.equal(p.landed, late ? 0 : 2);
   }
 });

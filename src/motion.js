@@ -48,7 +48,7 @@ export function createMotion(scene, camera) {
   }
   const neck = new T.Vector3();
   return function motion(t, p, look) {
-    const { s, x, air, speed, lean, shake, boost, hit, tuck, brake, compress, glance, bail } = p;
+    const { s, x, air, speed, lean, shake, boost, hit, tuck, brake, compress, glance } = p;
     paintKit(p.kit || 0);
     const { grab = 0, wall = 0, rail = 0 } = p;
     deposit.value = T.MathUtils.smoothstep(p.elapsed, 0, 66);
@@ -76,14 +76,17 @@ export function createMotion(scene, camera) {
       arc = Math.sin(flip);
     const inverted = (1 - Math.cos(flip)) * 0.5;
     const winding = (1 - Math.cos(spin)) * 0.5;
+    const spinPose = Math.sign(spin) * winding;
+    const flipPose = Math.sign(flip) * inverted;
+    const turning = winding + inverted;
     const rocking = Math.sin(s * 0.64) * 0.009 + Math.sin(s * 1.35) * 0.005;
-    const vibration = power * shake * 0.052;
+    const vibration = power * shake * 0.052 * (1 - turning);
     const glancePitch = Math.min(1.18, glance * 1.17 - look.y);
     const dip =
       Math.max(0, Math.min(0.19, air * 0.044)) * (1 - p.wings) +
       p.wings * (-0.034 + p.dive * 0.16) +
       0.045 * brake +
-      compress * 0.078;
+      compress * 0.048;
     camera.position.set(
       center(s) + p.offset + x + 0.18 * lean + vibration * Math.sin(t * 84),
       floor(s, x) +
@@ -92,7 +95,7 @@ export function createMotion(scene, camera) {
         air -
         0.21 * brake -
         0.21 * p.crouch -
-        0.19 * compress -
+        0.14 * compress -
         0.14 * tuck +
         power * (Math.sin(t * 3) * 0.024 + rocking * (1 - tuck)) +
         vibration * Math.sin(t * 68),
@@ -107,11 +110,10 @@ export function createMotion(scene, camera) {
           0.19 * p.balance * Math.sign(x) +
           0.044 * p.balance * Math.sin(t * 21) +
           0.018 * Math.sin(0.28 * s) * speedRatio +
-          0.12 * torque +
+          0.043 * torque +
           0.31 * wall +
           0.035 * rail * Math.sin(t * 7) +
-          0.057 * arc +
-          0.13 * bail * Math.sin(10 * bail)) +
+          0.018 * arc) +
       vibration * Math.cos(36 * t);
     // Compose world heading, local slope, body rotation and gaze in that order.
     // Quaternion composition keeps the helmet continuous through the zenith.
@@ -120,18 +122,22 @@ export function createMotion(scene, camera) {
       (intro
         ? 0.07 * Math.sin(t * 0.12)
         : (-0.096 * lean - 0.006 * p.vx) * (1 - 0.66 * open) * (1 - 0.46 * p.wings));
-    camera.rotation.set(incline, heading, 0, 'YXZ');
+    // A yaw turn is about the rider's vertical axis. Applying the slope
+    // pitch before yaw would tip the horizon sideways at each quarter turn.
+    camera.rotation.set(0, heading, 0, 'YXZ');
     if (spin || flip) {
       // The rider's eyes follow an arc about the tucked shoulders.
       neck
-        .set(0.13 * torque, -0.94 * inverted, 0.47 * arc + 0.18 * winding)
+        .set(0.16 * torque, -0.91 * inverted - 0.1 * winding, 0.455 * arc + 0.14 * winding)
         .applyQuaternion(camera.quaternion);
       camera.position.add(neck);
       camera.rotateY(spin);
       camera.rotateX(flip);
     }
     camera.rotateY(look.x);
-    camera.rotateX(pitch - incline + vibration * Math.sin(95 * t) * 0.28);
+    // Look up the slope when facing uphill. The camera remains at the
+    // rider's eyes for the entire rotation, with no switch at inversion.
+    camera.rotateX(pitch - 2 * incline * winding + vibration * Math.sin(95 * t) * 0.28);
     camera.rotateZ(roll + power * (0.23 * open * bank - 0.13 * p.drift * lean));
     if (p.tumble) {
       camera.position.y -= 1.1 * p.tumble;
@@ -187,14 +193,14 @@ export function createMotion(scene, camera) {
       0.08 * tuck +
       0.045 * brake +
       0.027 * compress +
-      0.036 * arc +
-      0.105 * inverted +
-      0.046 * winding +
+      0.072 * arc +
+      0.222 * inverted +
+      0.236 * winding +
       0.052 * rail;
     rig.rotation.set(
       T.MathUtils.lerp(viewAngle, 1.02, grab),
-      -look.x - 0.21 * lean + 0.17 * torque,
-      -lean * 0.084 + torque * 0.11,
+      -look.x - 0.21 * lean - 0.17 * torque,
+      -lean * 0.084 + torque * 0.2 + 0.095 * spinPose,
       'YXZ',
     );
     const eyeHeight = 1.41 + p.wings * 1.6 - 0.16 * tuck - 0.086 * brake - 0.08 * compress;
@@ -204,17 +210,18 @@ export function createMotion(scene, camera) {
     // outside the near view even at the bottom of a compressed landing.
     deck.root.position.set(
       0.044 - 0.173 * inspect - 0.09 * lean + 0.045 * torque,
-      -eyeHeight,
-      -0.275 + 0.214 * inspect + 0.135 * tuck - 0.12 * inverted,
+      -eyeHeight + 0.052 * turning,
+      -0.275 + 0.214 * inspect + 0.135 * tuck - 0.025 * inverted,
     );
     deck.root.rotation.set(
-      0.03 + 0.1 * tuck * Math.sign(p.vy) * Math.min(1, Math.abs(p.vy) / 9) + 0.11 * arc,
+      0.03 + 0.1 * tuck * Math.sign(p.vy) * Math.min(1, Math.abs(p.vy) / 9) + 0.16 * arc - 0.115 * flipPose,
       -0.42 * p.drift * lean -
         0.082 -
         twist -
-        (0.016 + 0.02 * p.slip) * p.vx +
-        0.27 * torque -
-        0.25 * winding,
+        (0.016 + 0.02 * p.slip) * p.vx -
+        0.43 * torque -
+        0.63 * spinPose +
+        0.62 * flipPose,
       0.44 * wall - (0.17 + 0.28 * p.slip) * lean + 0.135 * torque,
       'YXZ',
     );
@@ -253,6 +260,8 @@ export function createMotion(scene, camera) {
       brake,
       compress,
       glance,
+      spinPose,
+      flipPose,
       torque,
       arc,
       inverted,

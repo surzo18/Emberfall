@@ -142,6 +142,15 @@ try {
         inputs = [];
         if (player.s >= marks[0] || player.status !== 'ride') {
           if (player.gliding) assert.ok(await p.locator('body.glide').count());
+          if (marks[0] === 900 || marks[0] === 1890) {
+            assert.equal(await p.locator('#jumpCue').isVisible(), true);
+            assert.equal(await p.locator('#jumpKey').textContent(), 'Enter');
+            assert.equal(
+              await p.locator('#jumpText').textContent(),
+              marks[0] === 900 ? 'Preskoč lávu' : 'Skoč z útesu',
+            );
+            assert.equal(await p.locator('#warning').textContent(), '');
+          }
           await ss(label + marks.shift());
         }
       }
@@ -217,6 +226,7 @@ try {
   const progress = await p.evaluate(() => JSON.stringify(localStorage));
   await p.evaluate(() => window.runFrames(Array(12).fill({ boost: true }), 'sync'));
   await ss('untracked');
+  assert.match(await p.locator('#radio').textContent(), /Skoč/);
   assert.equal(await p.locator('#timer').isVisible(), false);
   await p.evaluate(() => window.runFrames(Array(5).fill({ steer: 1, brake: true }), false));
   assert.match(await p.locator('#slideCue').textContent(), /DRIFT/);

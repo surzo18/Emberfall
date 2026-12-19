@@ -342,10 +342,6 @@ small,
   border-left: 5px solid var(--hot);
   text-shadow: none;
 }
-#warning.now {
-  background: var(--hot);
-  color: #130e10;
-}
 #feedback {
   bottom: 25%;
   font-size: clamp(19px, 2vw, 32px);
@@ -605,8 +601,7 @@ dialog .cta {
   gap: 10px;
 }
 #points,
-#mult,
-#trickname {
+#mult {
   font:
     italic 900 34px/1 Condensed,
     Impact,
@@ -623,51 +618,6 @@ dialog .cta {
 #dash {
   width: min(52vw, 690px);
   justify-content: space-between;
-}
-#flight {
-  position: absolute;
-  left: 50%;
-  bottom: 28%;
-  transform: translateX(-50%);
-  width: clamp(238px, 24vw, 355px);
-  text-align: center;
-  background: linear-gradient(90deg, transparent, #08091194 22%, #08091194 78%, transparent);
-  padding: 12px 0;
-}
-#flight.perfect {
-  color: var(--ice);
-}
-#trickname {
-  font-size: clamp(22px, 2.1vw, 38px);
-}
-#cue {
-  font:
-    800 clamp(10px, 0.82vw, 15px) Barlow,
-    sans-serif;
-  letter-spacing: 1.4px;
-}
-.meter {
-  height: 6px;
-  position: relative;
-  background: #b78765b0;
-  margin: 13px 10% 12px;
-  box-shadow: 0 1px 5px #1e0e0c77;
-  transform: skewX(-11deg);
-}
-#zone {
-  position: absolute;
-  right: 0;
-  height: 100%;
-  background: #44ffec;
-  box-shadow: 0 0 10px #24dfff;
-}
-#cursor {
-  position: absolute;
-  bottom: -4px;
-  height: 15px;
-  width: 4px;
-  box-shadow: 0 0 4px #090a10;
-  background: white;
 }
 #touch .airbuttons {
   position: absolute;
@@ -716,18 +666,12 @@ dialog .cta {
   #dash {
     width: 85vw;
   }
-  #flight {
-    bottom: 32%;
-  }
   #brand {
     letter-spacing: 0.7px;
     font-size: 9px;
   }
 }
 @media (max-height: 550px) {
-  #flight {
-    bottom: 20%;
-  }
   #style {
     top: calc(5vh + 42px);
   }
@@ -869,15 +813,6 @@ dialog .cta {
 .danger #gap {
   color: #ff906b;
 }
-#flight {
-  width: clamp(280px, 30vw, 445px);
-}
-.airborne #flight {
-  bottom: 23%;
-}
-.airborne #trickname {
-  font-size: clamp(19px, 2vw, 30px);
-}
 #keys .split {
   font-family: system-ui, sans-serif;
 }
@@ -913,9 +848,6 @@ dialog .cta {
   #dash {
     bottom: 12%;
   }
-  #hud.airborne #flight {
-    bottom: 22%;
-  }
   .airborne #dash {
     bottom: 11%;
   }
@@ -931,10 +863,6 @@ dialog .cta {
   #goals {
     margin-top: 8px;
     font-size: 12px;
-  }
-  #hud.airborne #flight {
-    bottom: 3%;
-    padding: 5px;
   }
   #hud.airborne #dash {
     display: none;
@@ -1038,12 +966,6 @@ dialog .cta {
 }
 #hud:has(#fork:not([hidden])) #warning {
   top: 29%;
-}
-@media (min-height: 551px) {
-  #hud #warning.collapse {
-    top: 16%;
-    font-size: clamp(18px, 2.1vw, 30px);
-  }
 }
 #touch #pullUp,
 .glide #touch #takeoff,
@@ -1290,7 +1212,7 @@ dialog .cta {
 }
 #shortcuts button[hidden],
 body.glide #groundBrake,
-[data-training='free'] :is(#timer, #chase, #style, #adrenaline, #feedback),
+[data-training='free'] :is(#timer, #chase, #style, #adrenaline),
 [data-training='practice'] :is(#timer, #chase),
 body:is([data-training='free'], [data-training='practice']) #goals {
   display: none;
@@ -1415,9 +1337,6 @@ body:is([data-training='free'], [data-training='practice']) #goals {
     font-size: 22px;
   }
 }
-#hud.grabbing #flight {
-  bottom: 42%;
-}
 #fork #middleRoute {
   color: #ff8493;
 }
@@ -1430,5 +1349,69 @@ body:is([data-training='free'], [data-training='practice']) #goals {
     padding: 4px 6px;
     min-width: 0;
     font-size: clamp(12px, 3.8vw, 20px);
+  }
+}
+
+#jumpCue:not([hidden]) {
+  position: absolute;
+  left: 50%;
+  top: 23%;
+  transform: translateX(-50%) skewX(-7deg);
+  display: flex;
+  align-items: center;
+  gap: 0.48em;
+  color: white;
+  font:
+    italic 900 clamp(23px, 3vw, 42px)/1 Condensed,
+    sans-serif;
+  background: #15141cf2;
+  padding: 0.23em 0.56em 0.23em 0.26em;
+  border-bottom: 3px solid #ff672a;
+  box-shadow: 0 6px 26px #10081666;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#jumpCue kbd {
+  transform: skewX(7deg);
+  color: #16121a;
+  background: #fff3dc;
+  box-shadow: 0 3px #d69a70;
+  font:
+    800 0.62em/1.1 Barlow,
+    sans-serif;
+  text-transform: none;
+  padding: 0.24em 0.44em;
+  margin: 0 0 0.11em;
+  border: 0;
+  border-radius: 0.18em;
+  text-shadow: none;
+}
+#touch #takeoff.ready {
+  background: #fff3dc;
+  color: #171620;
+  border-color: var(--hot);
+}
+#hud.rotating :is(#dash, #route, #style, #timer, #adrenaline) {
+  opacity: 0.18;
+}
+#hud:has(#jumpCue:not([hidden])) :is(#feedback, #slideCue) {
+  visibility: hidden;
+}
+[data-training='free'] #radio:not(:empty) {
+  font-size: clamp(13px, 1.4vw, 20px);
+  max-width: 94vw;
+  white-space: normal;
+  text-align: center;
+  width: max-content;
+}
+#hud :is(#dash, #route, #style, #timer, #adrenaline) {
+  transition: opacity 110ms ease;
+}
+[data-training='free'] #radio:not(:empty)::before {
+  content: 'TRÉNING';
+}
+@media (max-width: 740px) {
+  #jumpCue:not([hidden]) {
+    top: 29%;
   }
 }

@@ -1,4 +1,5 @@
 import { freshLines, wallRise, shaftOffset, rideLines, incidents } from './lines.js';
+import { jumpRiver } from './guidance.js';
 import { summit, ridge, drop, relief, slides, cuts, workouts } from './highland.js';
 import { spill, recover, seismic, cut } from './powder.js';
 import { freshHazards, updateHazards } from './hazards.js';
@@ -243,6 +244,11 @@ export function startRun(pattern = 0, workout = -1) {
 export function step(p, k, dt, emit = () => {}) {
   if (p.status !== 'ride') return;
   const prev = p.s;
+  // Accept the press as soon as the cue is visible. Load the board until
+  // a normal arc can clear the far bank, even if the player is braking.
+  const trickPressed = k.trick && Object.hasOwn(moves, k.trick);
+  if ((k.jump || trickPressed) && !p.jumpTarget) p.jumpTarget = jumpRiver(p);
+  if (p.jumpTarget && trickPressed) p.savedMove = k.trick;
   p.elapsed += dt;
   if (!p.training) p.remaining -= dt;
   if (p.spill) k = recover(p, k, dt, emit);
@@ -270,10 +276,11 @@ export function step(p, k, dt, emit = () => {}) {
   p.hit = Math.max(0, p.hit - dt);
   p.shake = Math.max(0, p.shake - dt * 3);
   suspension(p, dt, k.glance);
-  p.crouch += (Number(p.committed && p.s < 1920 && !p.hang) - p.crouch) * (1 - Math.exp(-dt * 13));
+  p.crouch +=
+    (Number(!!p.jumpTarget || (p.committed && p.s < 1920 && !p.hang)) - p.crouch) * (1 - Math.exp(-dt * 13));
   if (p.gliding) {
     if (p.hang) {
-      if (fly(p, { jump: k.jump }, dt, emit)) land(p, emit);
+      if (fly(p, {}, dt, emit)) land(p, emit);
       p.entryHeight = p.air;
     }
     soar(p, k, dt, emit);
@@ -356,7 +363,7 @@ export function step(p, k, dt, emit = () => {}) {
 
   seismic(p, prev, hit, emit);
   incidents(p, prev, hit, emit);
-  const wantsTrick = k.trick && Object.hasOwn(moves, k.trick);
+  const wantsTrick = trickPressed;
   const lip =
     !p.hang &&
     !p.spill &&
@@ -368,7 +375,15 @@ export function step(p, k, dt, emit = () => {}) {
   // crouches until the take-off point instead of landing before the cliff.
   const finalApproach = p.s >= collapseAt && p.s < 1920;
   const launchNow = finalApproach && p.committed && 1920 - p.s <= 0.45 * p.speed;
-  const takeoff = (finalApproach ? launchNow : k.jump || wantsTrick) && !p.hang && !p.spill;
+  if (p.spill || p.hang || p.jumpTarget?.done) {
+    p.jumpTarget = null;
+    p.savedMove = null;
+  }
+  const target = p.jumpTarget;
+  const riverJump =
+    target && target.s - p.s <= Math.min(0.5 * p.speed, 0.79 * Math.max(18, p.speed) - target.r);
+  const takeoff =
+    (finalApproach ? launchNow : target ? riverJump : k.jump || wantsTrick) && !p.hang && !p.spill;
   function ramp(o) {
     launch(p, true);
     p.speed = Math.min(49 + 8 * p.flowPower, p.speed + 4);
@@ -378,6 +393,12 @@ export function step(p, k, dt, emit = () => {}) {
   }
   if (lip) ramp(lip);
   else if (takeoff) {
+    if (riverJump) {
+      p.speed = Math.max(p.speed, 18);
+      if (p.savedMove) k = { ...k, trick: p.savedMove };
+      p.savedMove = null;
+    }
+    p.jumpTarget = null;
     launch(p, false);
     emit('jump');
   }
@@ -416,10 +437,6 @@ export function step(p, k, dt, emit = () => {}) {
       o.warned = true;
       emit('eruption', o);
     }
-    if (central && o.kind === 'river' && !o.warned && d < Math.max(35, p.speed * 1.53)) {
-      o.warned = true;
-      emit('warn', o);
-    }
     if (o.kind === 'break') {
       if (central && !o.warned && d <= 65) {
         o.warned = true;
@@ -442,7 +459,7 @@ export function step(p, k, dt, emit = () => {}) {
     }
     if (d > 6) continue;
     if (o.kind === 'river') {
-      if (d <= 0 && d >= -o.r && central && p.air < 0.1) {
+      if (d <= 0 && d >= -o.r && central && p.air < 0.1 && p.vy <= 0) {
         hit(o, 4);
         o.done = true;
       }

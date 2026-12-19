@@ -290,6 +290,8 @@ export function createRider(camera) {
       glance,
       torque,
       arc,
+      spinPose = 0,
+      flipPose = 0,
       inverted,
       winding,
       aspect,
@@ -306,46 +308,55 @@ export function createRider(camera) {
     arms.forEach((arm, i) => {
       const side = i === 0 ? -1 : 1;
       const wave = Math.sin(time * 2.7 + i * 2.3) * 0.008 + motion * Math.sin(time * 18 + i * 2.5) * 0.006;
-      const bank = (lean + 0.84 * torque - 0.8 * wall + 0.38 * rail * Math.sin(time * 7)) * side;
-      const depth = 0.34 + 0.01 * bank;
+      // Open the leading shoulder, draw the trailing hand across the chest
+      // and then spread both arms as the eyes pick up the landing.
+      const lead = Math.max(0, -spinPose * side);
+      const trail = Math.max(0, spinPose * side);
+      const fold = Math.abs(flipPose);
+      const bank = (lean - 0.8 * wall + 0.38 * rail * Math.sin(time * 7)) * side;
+      const sweep = side * torque;
+      const depth = 0.34 + 0.01 * bank + 0.044 * lead - 0.035 * trail - 0.032 * inverted - 0.018 * arc;
       const up =
         lift * 0.18 -
         bank * 0.152 +
         hit * 0.105 -
         boost * 0.063 +
         wave +
-        arc * 0.105 +
-        inverted * 0.19 +
-        winding * 0.07 +
+        arc * 0.122 +
+        flipPose * 0.055 +
+        fold * 0.055 +
+        0.072 * lead +
+        0.04 * trail -
+        0.122 * sweep +
         brake * 0.065 +
         compress * 0.105 +
         glance * 0.13 +
         rail * 0.2 +
         tumble * 0.24;
+      const reach =
+        0.797 -
+        lift * 0.055 +
+        hit * 0.025 -
+        glance * 0.18 -
+        0.21 * trail -
+        0.08 * winding +
+        0.073 * sweep -
+        0.185 * fold -
+        0.06 * arc;
       arm.scale.set(side * size, size, size);
-      arm.position.set(
-        side *
-          (0.797 -
-            lift * 0.055 +
-            hit * 0.025 -
-            glance * 0.18 -
-            0.09 * Math.abs(torque) -
-            0.22 * inverted -
-            0.08 * winding) *
-          height *
-          spread *
-          depth,
-        (-0.933 + up) * height * depth,
-        -depth,
-      );
+      arm.position.set(side * reach * height * spread * depth, (-0.933 + up) * height * depth, -depth);
       arm.rotation.set(
-        0.2 + wave * 2 + up * 0.35 - 0.3 * arc - 0.18 * glance + side * 0.035,
-        side * (0.17 + bank * 0.18),
-        side * (0.54 + bank * 0.26 + lift * 0.16 + inverted * 0.58),
+        0.2 + wave * 2 + up * 0.35 - 0.25 * arc - 0.18 * glance + side * 0.035 - 0.2 * inverted,
+        side * (0.17 + bank * 0.18 - 0.13 * lead + 0.38 * trail + 0.13 * sweep + 0.16 * fold),
+        side * (0.54 + bank * 0.26 + lift * 0.16 + inverted * 0.46 - 0.27 * trail + 0.19 * sweep),
         'YXZ',
       );
+      // Fingers flex around the knees at peak tuck. A real edge grab
+      // overrides the free hand pose and still uses the deck contact point.
+      const fingers = 0.32 * inverted + 0.17 * winding;
       arm.children[0].morphTargetInfluences[0] = wings;
-      arm.children[0].morphTargetInfluences[1] = side > 0 ? T.MathUtils.smoothstep(grab, 0.68, 0.96) : 0;
+      arm.children[0].morphTargetInfluences[1] =
+        side > 0 ? T.MathUtils.lerp(fingers, 1, T.MathUtils.smoothstep(grab, 0.68, 0.96)) : fingers;
       if (grab > 0 && side > 0) {
         wrist.set(0.064, 0.094, 0.098).applyMatrix4(contact);
         gripOrientation.setFromRotationMatrix(wristBasis.extractRotation(contact)).multiply(curl);
