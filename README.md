@@ -1,5 +1,7 @@
 # Emberfall
 
+<p><img src="./docs/stack/javascript.svg" alt="JavaScript" height="32"> <img src="./docs/stack/threedotjs.svg" alt="Three.js" height="32"> <img src="./docs/stack/webgl.svg" alt="WebGL 2" height="32"> <img src="./docs/stack/esbuild.svg" alt="esbuild" height="32"> <img src="./docs/stack/playwright.svg" alt="Playwright" height="32"></p>
+
 Race a lava wave down a 3.24 km volcanic slope. Carve through the eruption, switch between mine tunnels and wingsuit routes, then jump the cliff before the wave catches you.
 
 **[Play in your browser](https://surzo18.github.io/Emberfall/Emberfall.html)** · [Slovenský návod](README.sk.md) · [Earlier builds](releases/)

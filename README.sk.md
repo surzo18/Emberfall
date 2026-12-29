@@ -1,5 +1,7 @@
 # Emberfall 0.9.1 · Skoky a triky
 
+<p><img src="./docs/stack/javascript.svg" alt="JavaScript" height="32"> <img src="./docs/stack/threedotjs.svg" alt="Three.js" height="32"> <img src="./docs/stack/webgl.svg" alt="WebGL 2" height="32"> <img src="./docs/stack/esbuild.svg" alt="esbuild" height="32"> <img src="./docs/stack/playwright.svg" alt="Playwright" height="32"></p>
+
 Otvor [Emberfall.html](Emberfall.html) v Chrome s WebGL 2. Hra funguje priamo zo súboru aj bez pripojenia. Hudba a zvuky sa spustia po kliknutí na **Spustiť zjazd**. Na porovnanie sú tu [verzia 0.9](releases/Emberfall-0.9.html), [verzia 0.8](releases/Emberfall-0.8.html), [verzia 0.7](releases/Emberfall-0.7.html), [verzia 0.6](releases/Emberfall-0.6.html), [verzia 0.5](releases/Emberfall-0.5.html), [verzia 0.4](releases/Emberfall-0.4.html), [verzia 0.3](releases/Emberfall-0.3.html), [verzia 0.2](releases/Emberfall-0.2.html) a [verzia 0.1](releases/Emberfall-0.1.html).
 
 [Spustiť hru v prehliadači](https://surzo18.github.io/Emberfall/Emberfall.html) · [Ako funguje pristátie](README.md#how-to-review-a-landing) · [Výsledky testov](https://github.com/surzo18/Emberfall/actions/workflows/check.yml)
