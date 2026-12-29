@@ -34,6 +34,14 @@ The simulation, visuals and input handling are separate modules. [Course logic](
 
 [The build script](build.mjs) bundles the JavaScript, styles, fonts and third-party notices into a single HTML file. The game synthesizes audio with Web Audio and generates its models and textures at runtime.
 
+## How to review a landing
+
+1. Start with [the trick tests](test/freestyle.test.js). They cover the timing decisions behind a single button press.
+2. Follow the [trick logic](src/freestyle.js) into the [course simulation](src/course.js), then look at the [camera](src/motion.js). The rider can finish a rotation while the camera settles back onto the slope.
+3. Run the [browser ride](test/ride.mjs) to check a 360, a flip and a late input in Chrome. The [route pilot](test/pilot.js) also lets the [full run](test/browser.mjs) exercise different outcomes.
+
+[Game checks](https://github.com/surzo18/Emberfall/actions/workflows/check.yml) runs the Node tests and builds the offline HTML on each pull request and push to main. Browser checks run locally.
+
 ## Development
 
 Use Node.js 24, npm and Chrome with WebGL 2. Run these commands from the repository root.

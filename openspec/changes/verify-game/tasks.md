@@ -1,0 +1,2 @@
+- [x] Add a read-only test and build workflow
+- [x] Link input, simulation and browser checks from the documentation
